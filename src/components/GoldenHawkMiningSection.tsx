@@ -6,6 +6,11 @@ import { SPIKE_LOGO_URL } from '../data/mockData';
 import { HashrateLevelInfo } from '../types';
 import { persistMiningStart, fetchActiveMiningSession } from '../services/miningSessionSync';
 import { SPIKE_CONTRACT_ADDRESS, USDT_CONTRACT_ADDRESS, fetchOnChainBalances } from '../services/onchainBalance';
+import {
+  ChristmasCardBackdrop,
+  CHRISTMAS_SNOW_CARD_CLASS,
+  CHRISTMAS_SNOW_SUBCARD_CLASS,
+} from './ChristmasDashboardBackground';
 
 interface GoldenHawkMiningSectionProps {
   totalHashrate: number;
@@ -20,6 +25,7 @@ interface GoldenHawkMiningSectionProps {
   isNodeActive?: boolean;
   onOpenDepositModal?: () => void;
   isRootWallet?: boolean;
+  christmasThemeEnabled?: boolean;
 }
 
 export const GoldenHawkMiningSection: React.FC<GoldenHawkMiningSectionProps> = ({
@@ -35,9 +41,12 @@ export const GoldenHawkMiningSection: React.FC<GoldenHawkMiningSectionProps> = (
   isNodeActive,
   onOpenDepositModal,
   isRootWallet = false,
+  christmasThemeEnabled = false,
 }) => {
   // Root / Master wallet status strictly verified via cryptographic signature session
   const isRootWalletUser = Boolean(isRootWallet);
+  const mutedText = christmasThemeEnabled ? 'text-white' : 'text-slate-400';
+  const mutedSlate = christmasThemeEnabled ? 'text-white' : 'text-[#94a3b8]';
 
   // Turbo 10x is permanently fixed as requested
   const isTurbo = true;
@@ -863,24 +872,41 @@ export const GoldenHawkMiningSection: React.FC<GoldenHawkMiningSectionProps> = (
           SECTION 1: THE ROTATING 3D MINING MEDALLION SHOWPIECE
           (The user requested to ONLY keep the mining logo rotation in this section)
          ============================================================ */}
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-b from-[#071322] via-[#0a1a2e] to-[#040e1a] border-2 border-[#D4AF37]/60 p-6 sm:p-10 shadow-[0_0_50px_rgba(212,175,55,0.3)] animate-box-glow-gold transition-all">
-        {/* Background Energy Glows */}
-        <div className="absolute -top-32 -left-32 w-96 h-96 bg-[#D4AF37]/15 rounded-full blur-[110px] pointer-events-none" />
-        <div className="absolute -bottom-32 -right-32 w-96 h-96 bg-[#00F0FF]/15 rounded-full blur-[110px] pointer-events-none" />
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full h-full bg-[radial-gradient(ellipse_at_center,rgba(0,240,255,0.06)_0%,transparent_70%)] pointer-events-none" />
-        <div className="absolute inset-0 bg-[linear-gradient(to_right,#1c2b3b15_1px,transparent_1px),linear-gradient(to_bottom,#1c2b3b15_1px,transparent_1px)] bg-[size:24px_24px] pointer-events-none" />
+      <section
+        className={`relative overflow-hidden rounded-3xl bg-gradient-to-b from-[#071322] via-[#0a1a2e] to-[#040e1a] border-2 p-6 sm:p-10 transition-all ${
+          christmasThemeEnabled
+            ? CHRISTMAS_SNOW_CARD_CLASS
+            : 'border-[#D4AF37]/60 shadow-[0_0_50px_rgba(212,175,55,0.3)] animate-box-glow-gold'
+        }`}
+      >
+        <ChristmasCardBackdrop enabled={christmasThemeEnabled} index={0} objectPosition="object-[50%_35%]" />
+        {/* Background Energy Glows (hidden in Christmas snow theme) */}
+        {!christmasThemeEnabled && (
+          <>
+            <div className="absolute -top-32 -left-32 w-96 h-96 bg-[#D4AF37]/15 rounded-full blur-[110px] pointer-events-none" />
+            <div className="absolute -bottom-32 -right-32 w-96 h-96 bg-[#00F0FF]/15 rounded-full blur-[110px] pointer-events-none" />
+            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full h-full bg-[radial-gradient(ellipse_at_center,rgba(0,240,255,0.06)_0%,transparent_70%)] pointer-events-none" />
+            <div className="absolute inset-0 bg-[linear-gradient(to_right,#1c2b3b15_1px,transparent_1px),linear-gradient(to_bottom,#1c2b3b15_1px,transparent_1px)] bg-[size:24px_24px] pointer-events-none" />
+          </>
+        )}
 
         {/* Section Header: Centered & Prestigious */}
         <div className="relative z-10 flex flex-col items-center justify-center text-center space-y-2 pb-6">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#0d1f30] border border-[#D4AF37]/50 text-xs font-mono text-[#D4AF37] shadow-[0_0_15px_rgba(212,175,55,0.2)]">
+          <div className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#0d1f30]/90 border text-xs font-mono text-[#D4AF37] ${christmasThemeEnabled ? 'border-white/60 shadow-[0_0_14px_rgba(255,255,255,0.18)]' : 'border-[#D4AF37]/50 shadow-[0_0_15px_rgba(212,175,55,0.2)]'}`}>
             <span className="w-2 h-2 rounded-full bg-[#D4AF37] animate-pulse" />
             <span className="font-bold tracking-wider uppercase">Live 3D Medallion Hashrate Core</span>
-            <span className="text-[#94a3b8]/60">|</span>
+            <span className={christmasThemeEnabled ? 'text-white/70' : 'text-[#94a3b8]/60'}>|</span>
             <span className="text-[#00F0FF] font-semibold">{is24hComplete ? '24H CYCLE COMPLETE' : isActivelyMining ? 'HASHING LIVE' : 'STANDBY'}</span>
           </div>
 
           {/* Rectangle Box with Outer Glow & Animation */}
-          <div className="relative overflow-hidden px-6 sm:px-10 py-3 sm:py-3.5 rounded-2xl bg-gradient-to-r from-[#081829]/95 via-[#0d2238]/90 to-[#071626]/95 border-2 border-[#D4AF37]/70 shadow-[0_0_30px_rgba(212,175,55,0.4)] animate-box-glow-gold transition-all flex items-center justify-center gap-3">
+          <div
+            className={`relative overflow-hidden px-6 sm:px-10 py-3 sm:py-3.5 rounded-2xl bg-gradient-to-r from-[#081829]/95 via-[#0d2238]/90 to-[#071626]/95 border-2 transition-all flex items-center justify-center gap-3 ${
+              christmasThemeEnabled
+                ? 'border-white/75 shadow-[0_0_20px_rgba(255,255,255,0.22)]'
+                : 'border-[#D4AF37]/70 shadow-[0_0_30px_rgba(212,175,55,0.4)] animate-box-glow-gold'
+            }`}
+          >
             <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(212,175,55,0.18)_0%,transparent_70%)] pointer-events-none" />
 
             <span className="material-symbols-outlined text-[20px] sm:text-[24px] text-[#D4AF37] animate-pulse">
@@ -895,7 +921,7 @@ export const GoldenHawkMiningSection: React.FC<GoldenHawkMiningSectionProps> = (
               cyclone
             </span>
           </div>
-          <p className="text-xs sm:text-sm text-[#94a3b8] max-w-xl leading-relaxed">
+          <p className={`text-xs sm:text-sm max-w-xl leading-relaxed ${christmasThemeEnabled ? 'text-white' : 'text-[#94a3b8]'}`}>
             Multi-dimensional orbital validator matrix with 3D rotation physics running at 10X Turbo speed.
           </p>
         </div>
@@ -1154,7 +1180,7 @@ export const GoldenHawkMiningSection: React.FC<GoldenHawkMiningSectionProps> = (
               </span>
             </div>
 
-            <div className="text-xs text-[#94a3b8] font-mono">
+            <div className={`text-xs ${mutedSlate} font-mono`}>
               Validator Protocol Tier: <strong className="text-white">{activeLevel}</strong> · Block #{currentBlock.toLocaleString()} Verified ({lastBlockTime})
             </div>
           </div>
@@ -1165,10 +1191,21 @@ export const GoldenHawkMiningSection: React.FC<GoldenHawkMiningSectionProps> = (
           SECTION 2: 24-HOUR MINING LOOT & REWARD CLAIM STATION
           (Dedicated separate section for claiming mined SPK rewards)
          ============================================================ */}
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-b from-[#081729] via-[#0b1f35] to-[#061220] border-2 border-[#00F0FF]/50 p-6 sm:p-8 shadow-[0_0_35px_rgba(0,240,255,0.22)] animate-box-glow-cyan transition-all space-y-6">
-        {/* Ambient Top Glow */}
-        <div className="absolute -top-24 -right-24 w-80 h-80 bg-[#00F0FF]/15 rounded-full blur-[100px] pointer-events-none" />
-        <div className="absolute -bottom-24 -left-24 w-80 h-80 bg-[#D4AF37]/10 rounded-full blur-[100px] pointer-events-none" />
+      <section
+        className={`relative overflow-hidden rounded-3xl bg-gradient-to-b from-[#081729] via-[#0b1f35] to-[#061220] border-2 p-6 sm:p-8 transition-all space-y-6 ${
+          christmasThemeEnabled
+            ? CHRISTMAS_SNOW_CARD_CLASS
+            : 'border-[#00F0FF]/50 shadow-[0_0_35px_rgba(0,240,255,0.22)] animate-box-glow-cyan'
+        }`}
+      >
+        <ChristmasCardBackdrop enabled={christmasThemeEnabled} index={1} objectPosition="object-[50%_55%]" />
+        {/* Ambient Top Glow (hidden in Christmas snow theme) */}
+        {!christmasThemeEnabled && (
+          <>
+            <div className="absolute -top-24 -right-24 w-80 h-80 bg-[#00F0FF]/15 rounded-full blur-[100px] pointer-events-none" />
+            <div className="absolute -bottom-24 -left-24 w-80 h-80 bg-[#D4AF37]/10 rounded-full blur-[100px] pointer-events-none" />
+          </>
+        )}
 
         {/* Section Header */}
         <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#1c3852]/80 pb-4">
@@ -1180,7 +1217,7 @@ export const GoldenHawkMiningSection: React.FC<GoldenHawkMiningSectionProps> = (
               <h3 className="text-lg sm:text-xl font-bold font-headline text-white tracking-tight">
                 24-Hour Mining Loot &amp; Reward Claim Station
               </h3>
-              <p className="text-xs text-[#94a3b8] font-body">
+              <p className={`text-xs ${mutedSlate} font-body`}>
                 Auto-accruing BEP-20 SPIKE yield. Claim tokens to route directly via Nodescan V3.
               </p>
             </div>
@@ -1196,7 +1233,7 @@ export const GoldenHawkMiningSection: React.FC<GoldenHawkMiningSectionProps> = (
         <div className="relative z-10 grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
           {/* Yield Display */}
           <div className="md:col-span-7 space-y-1.5">
-            <div className="text-xs text-slate-400 font-body font-semibold uppercase tracking-wider flex items-center gap-2">
+            <div className={`text-xs ${mutedText} font-body font-semibold uppercase tracking-wider flex items-center gap-2`}>
               <span className="material-symbols-outlined text-[15px] text-[#D4AF37]">toll</span>
               <span>Available Mined Reward</span>
             </div>
@@ -1211,7 +1248,7 @@ export const GoldenHawkMiningSection: React.FC<GoldenHawkMiningSectionProps> = (
               </span>
             </div>
 
-            <p className="text-xs text-slate-400 font-body pt-1">
+            <p className={`text-xs ${mutedText} font-body pt-1`}>
               Yield is computed every second by Stratum Hashrate Core and locked until claimed or cycle completes.
             </p>
           </div>
@@ -1232,7 +1269,7 @@ export const GoldenHawkMiningSection: React.FC<GoldenHawkMiningSectionProps> = (
               <div className="w-full flex flex-col items-stretch md:items-end gap-1.5">
                 <button
                   disabled={true}
-                  className="w-full sm:w-auto px-5 py-3 rounded-xl bg-gradient-to-r from-[#0c1e30] to-[#081523] border border-[#1b344c] hover:border-[#00F0FF]/40 text-[#94a3b8] font-headline font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-not-allowed select-none shadow-inner transition-all"
+                  className={`w-full sm:w-auto px-5 py-3 rounded-xl bg-gradient-to-r from-[#0c1e30] to-[#081523] border border-[#1b344c] hover:border-[#00F0FF]/40 ${mutedSlate} font-headline font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-not-allowed select-none shadow-inner transition-all`}
                   title="24-hour mining cycle active. Mining stops automatically after 24 hours. Claiming your rewards will restart the next 24-hour cycle."
                 >
                   <span className="material-symbols-outlined text-[18px] text-amber-400 animate-spin" style={{ animationDuration: '4s' }}>
@@ -1243,7 +1280,7 @@ export const GoldenHawkMiningSection: React.FC<GoldenHawkMiningSectionProps> = (
                   </span>
                 </button>
 
-                <div className="text-xs font-body text-slate-400 text-center md:text-right">
+                <div className={`text-xs font-body ${mutedText} text-center md:text-right`}>
                   Auto-stops at 24h · Claim rewards to restart mining
                 </div>
 
@@ -1318,13 +1355,13 @@ export const GoldenHawkMiningSection: React.FC<GoldenHawkMiningSectionProps> = (
 
         {/* 24-Hour Progress Bar */}
         <div className="relative z-10 pt-2 space-y-2">
-          <div className="flex items-center justify-between text-xs font-body text-[#94a3b8]">
+          <div className={`flex items-center justify-between text-xs font-body ${mutedSlate}`}>
             <div className="flex items-center gap-2">
               <span className="text-[#00F0FF] font-semibold">24-Hour Cycle Progress:</span>
               <span className="text-white font-bold font-mono">{cycleProgressPct.toFixed(1)}%</span>
             </div>
             <div className="flex items-center gap-2">
-              <span className="text-slate-400 font-medium">Target 24h Cap:</span>
+              <span className={`${mutedText} font-medium`}>Target 24h Cap:</span>
               <span className="text-[#D4AF37] font-bold font-headline">{dailySpkYield} SPK</span>
             </div>
           </div>
@@ -1392,15 +1429,24 @@ export const GoldenHawkMiningSection: React.FC<GoldenHawkMiningSectionProps> = (
           SECTION 3: HASHRATE POWER & STRATUM CLUSTER TELEMETRY
           (Dedicated separate section for hashrate power & hardware telemetry)
          ============================================================ */}
-      <section className="relative overflow-hidden rounded-3xl bg-[#091829]/95 border border-[#1d3852] p-6 sm:p-8 shadow-xl animate-box-glow-blue transition-all space-y-6">
-        <div className="absolute top-0 right-0 w-72 h-32 bg-gradient-to-bl from-[#00F0FF]/10 via-transparent to-transparent blur-2xl pointer-events-none" />
+      <section
+        className={`relative overflow-hidden rounded-3xl bg-[#091829]/95 p-6 sm:p-8 transition-all space-y-6 ${
+          christmasThemeEnabled
+            ? `border-2 ${CHRISTMAS_SNOW_CARD_CLASS}`
+            : 'border border-[#1d3852] shadow-xl animate-box-glow-blue'
+        }`}
+      >
+        <ChristmasCardBackdrop enabled={christmasThemeEnabled} index={2} objectPosition="object-[50%_38%]" />
+        {!christmasThemeEnabled && (
+          <div className="absolute top-0 right-0 w-72 h-32 bg-gradient-to-bl from-[#00F0FF]/10 via-transparent to-transparent blur-2xl pointer-events-none" />
+        )}
 
         {/* Main Hash Power & Live Rate Card */}
-        <div className="bg-[#051424] rounded-2xl p-5 md:p-6 border border-[#1c2b3b] shadow-inner space-y-4">
+        <div className={`relative z-10 ${christmasThemeEnabled ? CHRISTMAS_SNOW_SUBCARD_CLASS : 'bg-[#051424] border-[#1c2b3b] shadow-inner'} rounded-2xl p-5 md:p-6 border space-y-4`}>
           <div className="flex items-center justify-between flex-wrap gap-4">
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-xs text-slate-400 font-body font-semibold uppercase tracking-wider">
+                <span className={`text-xs ${mutedText} font-body font-semibold uppercase tracking-wider`}>
                   Active Hashrate Tier
                 </span>
               </div>
@@ -1409,7 +1455,7 @@ export const GoldenHawkMiningSection: React.FC<GoldenHawkMiningSectionProps> = (
                   {hashrateInfo?.hashrate ?? 100}
                 </span>
                 <span className="text-base sm:text-lg text-[#00F0FF] font-semibold">VH/s</span>
-                <span className="text-xs text-slate-400 font-body font-normal">
+                <span className={`text-xs ${mutedText} font-body font-normal`}>
                   ({effectiveHashrate > 0 ? effectiveHashrate.toFixed(1) : '12.5'} TH/s cluster)
                 </span>
               </div>
@@ -1447,30 +1493,30 @@ export const GoldenHawkMiningSection: React.FC<GoldenHawkMiningSectionProps> = (
         </div>
 
         {/* 3 Telemetry Metrics */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-center">
-          <div className="p-4 rounded-2xl bg-[#0c1d2e] border border-[#1c2b3b] shadow-sm">
-            <div className="text-xs text-slate-400 font-body font-semibold uppercase tracking-wider">ASIC Temp</div>
+        <div className="relative z-10 grid grid-cols-1 sm:grid-cols-3 gap-4 text-center">
+          <div className={`p-4 rounded-2xl border ${christmasThemeEnabled ? CHRISTMAS_SNOW_SUBCARD_CLASS : 'bg-[#0c1d2e] border-[#1c2b3b] shadow-sm'}`}>
+            <div className={`text-xs ${mutedText} font-body font-semibold uppercase tracking-wider`}>ASIC Temp</div>
             <div className="text-lg font-bold font-headline text-emerald-400 mt-1">
               {isTurbo ? '71°C' : '64°C'}
             </div>
-            <div className="text-xs text-slate-400 font-body mt-0.5">Optimal Gold Zone</div>
+            <div className={`text-xs ${mutedText} font-body mt-0.5`}>Optimal Gold Zone</div>
           </div>
 
-          <div className="p-4 rounded-2xl bg-[#0c1d2e] border border-[#1c2b3b] shadow-sm">
-            <div className="text-xs text-slate-400 font-body font-semibold uppercase tracking-wider">Share Acceptance</div>
+          <div className={`p-4 rounded-2xl border ${christmasThemeEnabled ? CHRISTMAS_SNOW_SUBCARD_CLASS : 'bg-[#0c1d2e] border-[#1c2b3b] shadow-sm'}`}>
+            <div className={`text-xs ${mutedText} font-body font-semibold uppercase tracking-wider`}>Share Acceptance</div>
             <div className="text-lg font-bold font-headline text-[#00F0FF] mt-1">99.98%</div>
-            <div className="text-xs text-slate-400 font-body mt-0.5">{sharesCount.toLocaleString()} shares</div>
+            <div className={`text-xs ${mutedText} font-body mt-0.5`}>{sharesCount.toLocaleString()} shares</div>
           </div>
 
-          <div className="p-4 rounded-2xl bg-[#0c1d2e] border border-[#1c2b3b] shadow-sm">
-            <div className="text-xs text-slate-400 font-body font-semibold uppercase tracking-wider">Stratum Latency</div>
+          <div className={`p-4 rounded-2xl border ${christmasThemeEnabled ? CHRISTMAS_SNOW_SUBCARD_CLASS : 'bg-[#0c1d2e] border-[#1c2b3b] shadow-sm'}`}>
+            <div className={`text-xs ${mutedText} font-body font-semibold uppercase tracking-wider`}>Stratum Latency</div>
             <div className="text-lg font-bold font-headline text-[#D4AF37] mt-1">18ms</div>
-            <div className="text-xs text-slate-400 font-body mt-0.5">BNB Smart Chain</div>
+            <div className={`text-xs ${mutedText} font-body mt-0.5`}>BNB Smart Chain</div>
           </div>
         </div>
 
         {/* Quick Action Footer */}
-        <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-[#94a3b8] pt-2 border-t border-[#182a3d] font-body">
+        <div className={`relative z-10 flex flex-wrap items-center justify-between gap-3 text-xs ${mutedSlate} pt-2 border-t border-[#182a3d] font-body`}>
           <div className="flex items-center gap-1.5 font-body text-xs">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
             <span>Algorithm: SHA-256 (Stratum+SSL)</span>

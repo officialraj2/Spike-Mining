@@ -30,6 +30,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
     ...(isAdmin
       ? [
           {
+            id: 'ai-gateway' as TabType,
+            label: 'AI Compute Hub',
+            icon: 'neurology',
+            badge: 'LAB',
+          },
+          {
             id: 'admin' as TabType,
             label: isMasterUser ? 'Master Admin' : 'Admin Panel',
             icon: isMasterUser ? 'admin_panel_settings' : 'shield_person',

@@ -14,6 +14,7 @@ import { MobileBottomNav } from './components/MobileBottomNav';
 import { HomeView } from './components/views/HomeView';
 import { Toast } from './components/Toast';
 import { BlockchainBackground } from './components/BlockchainBackground';
+import { ChristmasDashboardBackground } from './components/ChristmasDashboardBackground';
 import { fetchOnChainBalances } from './services/onchainBalance';
 import { registerReferralInFirestore, getReferralsFromFirestore, isUserAlreadyBonded } from './services/firestoreReferrals';
 import { persistMiningStart, fetchActiveMiningSession } from './services/miningSessionSync';
@@ -52,8 +53,9 @@ function lazyWithRetry<T extends React.ComponentType<any>>(
   });
 }
 
-// Lazy-load Admin panel and on-demand modals with multi-attempt retry
+// Lazy-load Admin panel, Master AI Gateway sandbox, and on-demand modals with multi-attempt retry
 const AdminView = lazyWithRetry(() => import('./components/views/AdminView').then(m => ({ default: m.AdminView })));
+const SpikeAIGatewayView = lazyWithRetry(() => import('./components/views/SpikeAIGatewayView').then(m => ({ default: m.SpikeAIGatewayView })));
 
 const ConnectWalletModal = lazyWithRetry(() => import('./components/modals/ConnectWalletModal').then(m => ({ default: m.ConnectWalletModal })));
 const DeployNodeModal = lazyWithRetry(() => import('./components/modals/DeployNodeModal').then(m => ({ default: m.DeployNodeModal })));
@@ -257,6 +259,31 @@ export default function App() {
   const isMasterUser = Boolean(verifiedAdminSession);
   const isAdmin = Boolean(verifiedAdminSession);
 
+  // Master-only UI preview state for User Dashboard Christmas Emerald theme (zero logic/DB impact)
+  const [masterChristmasEnabled, setMasterChristmasEnabled] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('spike_master_christmas_dashboard');
+      return saved === null ? true : saved === 'true';
+    } catch {
+      return true;
+    }
+  });
+
+  const canPreviewChristmasDashboard = Boolean(
+    (isMasterWalletEligible || isMasterUser) && activeTab === 'dashboard'
+  );
+  const isMasterChristmasDashboard = Boolean(canPreviewChristmasDashboard && masterChristmasEnabled);
+
+  const toggleMasterChristmasTheme = () => {
+    setMasterChristmasEnabled((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('spike_master_christmas_dashboard', String(next));
+      } catch {}
+      return next;
+    });
+  };
+
   // Admin Cross-Verify User Panel Inspector State (100% isolated from Admin's walletAddress)
   const [inspectedWallet, setInspectedWallet] = useState<string | null>(null);
   const [isLoadingInspected, setIsLoadingInspected] = useState<boolean>(false);
@@ -280,6 +307,7 @@ export default function App() {
     isAdmin &&
     inspectedWallet &&
     activeTab !== 'admin' &&
+    activeTab !== 'ai-gateway' &&
     activeTab !== 'home' &&
     activeTab !== 'roadmap' &&
     activeTab !== 'why-spike'
@@ -580,6 +608,8 @@ export default function App() {
       const tabParam = params.get('tab');
       if (tabParam === 'admin' || window.location.hash === '#admin') {
         setActiveTab('admin');
+      } else if (tabParam === 'ai-gateway') {
+        setActiveTab('ai-gateway');
       } else if (
         tabParam &&
         ['home', 'dashboard', 'mining-nodes', 'referrals', 'withdraw-history', 'why-spike', 'roadmap'].includes(tabParam)
@@ -590,7 +620,7 @@ export default function App() {
       // Live tab switcher event for AI Assistant and internal links
       const handleSwitchTab = (e: any) => {
         const t = e?.detail?.tab;
-        if (t && ['home', 'dashboard', 'mining-nodes', 'referrals', 'withdraw-history', 'why-spike', 'roadmap', 'admin'].includes(t)) {
+        if (t && ['home', 'dashboard', 'mining-nodes', 'referrals', 'withdraw-history', 'why-spike', 'roadmap', 'admin', 'ai-gateway'].includes(t)) {
           setActiveTab(t as TabType);
         }
       };
@@ -2675,6 +2705,7 @@ export default function App() {
             walletAddress={viewWalletAddress}
             hashrateInfo={viewHashrateInfo}
             isRootWallet={viewIsRootWallet}
+            christmasThemeEnabled={isMasterChristmasDashboard}
             onNavigateToReferrals={() => handleTabChange('referrals')}
             onClaimReferralBonus={
               isInspectMode
@@ -2780,6 +2811,21 @@ export default function App() {
           <RoadmapView />
         );
         break;
+      case 'ai-gateway':
+        currentComponent = (
+          <SpikeAIGatewayView
+            isAdmin={isAdmin}
+            isMasterUser={isMasterUser}
+            isMasterEligible={isMasterWalletEligible}
+            currentWallet={walletAddress}
+            masterWalletAddresses={globalSettings?.masterWalletAddresses}
+            onUnlockAdmin={() => {
+              setAdminAuthTick((t) => t + 1);
+            }}
+            onNotify={addToast}
+          />
+        );
+        break;
       case 'admin':
         currentComponent = (
           <AdminView
@@ -2837,8 +2883,10 @@ export default function App() {
 
         {/* Mobile Device Frame - Perfectly fits into single screen without overflow */}
         <div className="w-[390px] max-w-[calc(100vw-16px)] h-[min(844px,calc(100vh-64px))] bg-[#051424] rounded-[36px] sm:rounded-[44px] border-[7px] sm:border-[10px] border-[#1c2b3b] shadow-[0_0_60px_rgba(0,0,0,0.85),0_0_35px_rgba(0,240,255,0.18)] flex flex-col overflow-hidden relative">
+          {isMasterChristmasDashboard && <ChristmasDashboardBackground contained />}
+
           {/* Dynamic Island / Speaker Notch */}
-          <div className="w-full h-8 bg-[#051424] flex items-center justify-between px-7 shrink-0 z-50 pt-1 text-[11px] font-mono text-[#c6c6cc]">
+          <div className="w-full h-8 bg-[#051424]/90 flex items-center justify-between px-7 shrink-0 z-50 pt-1 text-[11px] font-mono text-[#c6c6cc]">
             <span>9:41</span>
             <div className="w-20 h-4 bg-black rounded-full shadow-inner" />
             <div className="flex items-center gap-1.5 text-[12px]">
@@ -2872,7 +2920,7 @@ export default function App() {
           </div>
 
           {/* Scrollable Viewport Content */}
-          <div className="flex-1 overflow-y-auto pt-16 px-3.5 pb-6">
+          <div className="flex-1 overflow-y-auto pt-16 px-3.5 pb-6 relative z-10">
             {renderInspectBanner()}
             {renderCurrentView()}
           </div>
@@ -2990,11 +3038,9 @@ export default function App() {
 
   // Standard Auto-Responsive / Desktop Layout
   return (
-    <div className="bg-[#051424] min-h-screen text-[#d4e4fa] font-body flex flex-col relative overflow-x-hidden">
-      {/* Blockchain Nodes & Ambient Constellation Background */}
-      <BlockchainBackground />
-
-
+    <div className={`${isMasterChristmasDashboard ? 'bg-[#031510]' : 'bg-[#051424]'} min-h-screen text-[#d4e4fa] font-body flex flex-col relative overflow-x-hidden transition-colors duration-300`}>
+      {/* Background: Master-Only Christmas Emerald Preview on User Dashboard, otherwise standard Blockchain Background */}
+      {isMasterChristmasDashboard ? <ChristmasDashboardBackground /> : <BlockchainBackground />}
 
       {/* Desktop Sidebar (Shown for internal views or admin when logged in) */}
       {isWalletConnected && activeTab !== 'home' && (
@@ -3009,8 +3055,7 @@ export default function App() {
       )}
 
       {/* Main Content Area (Full width on Home page and before login, offset for sidebar when logged into app) */}
-      <div className={`${isWalletConnected && activeTab !== 'home' ? 'md:pl-64' : ''} flex flex-col min-h-screen transition-all duration-200`}>
-
+      <div className={`${isWalletConnected && activeTab !== 'home' ? 'md:pl-64' : ''} flex flex-col min-h-screen transition-all duration-200 relative z-10`}>
 
         {/* Top Header */}
         <Header
@@ -3034,14 +3079,24 @@ export default function App() {
           isMasterUser={isMasterUser}
         />
 
-
-
         {/* Main Content Viewport */}
-        <main className={`flex-1 pt-20 sm:pt-24 md:pt-28 px-4 sm:px-6 md:px-8 ${activeTab === 'home' ? 'max-w-7xl mx-auto w-full' : 'max-w-7xl w-full mx-auto'} pb-28 md:pb-12`}>
+        <main className={`flex-1 pt-20 sm:pt-24 md:pt-28 px-4 sm:px-6 md:px-8 ${activeTab === 'home' ? 'max-w-7xl mx-auto w-full' : 'max-w-7xl w-full mx-auto'} pb-28 md:pb-12 relative z-10`}>
           {renderInspectBanner()}
           {renderCurrentView()}
         </main>
       </div>
+
+      {/* Master-Only Christmas Dashboard Preview Switch (Strictly hidden from all regular users) */}
+      {canPreviewChristmasDashboard && (
+        <button
+          type="button"
+          onClick={toggleMasterChristmasTheme}
+          title="Master Wallet Preview: Toggle Christmas Dashboard Theme"
+          className="fixed bottom-[74px] sm:bottom-6 left-4 md:left-[272px] z-40 px-3.5 py-2 rounded-xl bg-[#062119]/90 hover:bg-[#0a3025] border border-[#D4AF37]/50 text-xs font-medium text-[#fde68a] shadow-lg backdrop-blur-md transition-colors cursor-pointer whitespace-nowrap"
+        >
+          {masterChristmasEnabled ? 'Christmas Preview: On' : 'Christmas Preview: Off'}
+        </button>
+      )}
 
       {/* Mobile Bottom Navigation Bar (Visible on mobile screens) */}
       <MobileBottomNav

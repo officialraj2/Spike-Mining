@@ -108,26 +108,42 @@ export const Header: React.FC<HeaderProps> = ({
 
           {/* Admin / Master Panel Direct Navigation Button */}
           {isAdmin && (
-            <button
-              onClick={() => onTabChange('admin')}
-              className={`flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full text-xs font-headline font-bold transition-all shadow-sm hover:scale-102 shrink-0 ${
-                activeTab === 'admin'
-                  ? 'bg-gradient-to-r from-[#D4AF37] to-[#ffe088] text-[#0A0F1D] border border-[#ffe088] shadow-[0_0_18px_rgba(212,175,55,0.5)] font-black'
-                  : isMasterUser
-                  ? 'bg-[#122130] hover:bg-[#1c2b3b] border border-[#D4AF37] text-[#D4AF37] hover:text-white shadow-[0_0_12px_rgba(212,175,55,0.2)]'
-                  : 'bg-[#122130] hover:bg-[#1c2b3b] border border-[#00F0FF]/50 text-[#00F0FF] hover:text-white'
-              }`}
-              title={isMasterUser ? 'Open Master User (Super Admin) Control Console' : 'Open Admin Panel & Console'}
-            >
-              <span className="material-symbols-outlined text-[15px]">
-                {isMasterUser ? 'admin_panel_settings' : 'shield_person'}
-              </span>
-              <span className="hidden sm:inline">{isMasterUser ? 'Master Admin' : 'Admin Panel'}</span>
-              <span className="sm:hidden">{isMasterUser ? 'Master' : 'Admin'}</span>
-              <span className="px-2 py-0.5 rounded text-xs font-headline font-bold bg-[#D4AF37]/20 text-[#D4AF37] border border-[#D4AF37]/40">
-                {isMasterUser ? 'ROOT' : 'ADMIN'}
-              </span>
-            </button>
+            <>
+              <button
+                onClick={() => onTabChange('admin')}
+                className={`flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full text-xs font-headline font-bold transition-all shadow-sm hover:scale-102 shrink-0 ${
+                  activeTab === 'admin'
+                    ? 'bg-gradient-to-r from-[#D4AF37] to-[#ffe088] text-[#0A0F1D] border border-[#ffe088] shadow-[0_0_18px_rgba(212,175,55,0.5)] font-black'
+                    : isMasterUser
+                    ? 'bg-[#122130] hover:bg-[#1c2b3b] border border-[#D4AF37] text-[#D4AF37] hover:text-white shadow-[0_0_12px_rgba(212,175,55,0.2)]'
+                    : 'bg-[#122130] hover:bg-[#1c2b3b] border border-[#00F0FF]/50 text-[#00F0FF] hover:text-white'
+                }`}
+                title={isMasterUser ? 'Open Master User (Super Admin) Control Console' : 'Open Admin Panel & Console'}
+              >
+                <span className="material-symbols-outlined text-[15px]">
+                  {isMasterUser ? 'admin_panel_settings' : 'shield_person'}
+                </span>
+                <span className="hidden sm:inline">{isMasterUser ? 'Master Admin' : 'Admin Panel'}</span>
+                <span className="sm:hidden">{isMasterUser ? 'Master' : 'Admin'}</span>
+                <span className="px-2 py-0.5 rounded text-xs font-headline font-bold bg-[#D4AF37]/20 text-[#D4AF37] border border-[#D4AF37]/40">
+                  {isMasterUser ? 'ROOT' : 'ADMIN'}
+                </span>
+              </button>
+
+              <button
+                onClick={() => onTabChange('ai-gateway')}
+                className={`flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full text-xs font-headline font-bold transition-all shadow-sm shrink-0 whitespace-nowrap ${
+                  activeTab === 'ai-gateway'
+                    ? 'bg-gradient-to-r from-[#7df4ff] to-[#00F0FF] text-[#051424] border border-[#7df4ff] font-black'
+                    : 'bg-[#122130] hover:bg-[#1c2b3b] border border-[#00F0FF]/50 text-[#7df4ff] hover:text-white'
+                }`}
+                title="Open Master-Only SPIKE AI Compute Gateway Sandbox"
+              >
+                <span className="material-symbols-outlined text-[15px]">neurology</span>
+                <span className="hidden sm:inline">AI Hub</span>
+                <span className="sm:hidden">AI</span>
+              </button>
+            </>
           )}
         </div>
 
@@ -535,7 +551,12 @@ export const Header: React.FC<HeaderProps> = ({
                     { id: 'swap' as TabType, label: 'Swap (DEX)', icon: 'swap_horiz' },
                     { id: 'why-spike' as TabType, label: 'Why Mine SPIKE', icon: 'architecture' },
                     { id: 'roadmap' as TabType, label: 'Roadmap', icon: 'alt_route' },
-                    ...(isAdmin ? [{ id: 'admin' as TabType, label: 'Admin Panel & DB', icon: 'shield_person', badge: 'ROOT' }] : []),
+                    ...(isAdmin
+                      ? [
+                          { id: 'ai-gateway' as TabType, label: 'AI Compute Hub (Master Lab)', icon: 'neurology', badge: 'LAB' },
+                          { id: 'admin' as TabType, label: 'Admin Panel & DB', icon: 'shield_person', badge: 'ROOT' },
+                        ]
+                      : []),
                   ] as { id: TabType; label: string; icon: string; badge?: string; hot?: boolean }[]).map((item) => {
                     const isActive = activeTab === item.id;
                     return (

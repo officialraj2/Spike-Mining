@@ -179,7 +179,7 @@ export async function authenticateMasterWalletWithSignature(
 
   try {
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 2500);
+    const timer = setTimeout(() => ctrl.abort(), 8000);
     const challengeRes = await fetch('/api/admin/auth/challenge', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

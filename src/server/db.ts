@@ -414,16 +414,24 @@ class PersistentDatabase {
             }
             return u;
           });
+          const sanitizedNodes = (Array.isArray(parsed.nodes) ? parsed.nodes : INITIAL_DATA.nodes)
+            .filter((n: any) => n && typeof n.userAddress === 'string' && n.userAddress.trim().length > 0 && !String(n.id || '').startsWith('probe_'));
+          const sanitizedTransactions = (Array.isArray(parsed.transactions) ? parsed.transactions : INITIAL_DATA.transactions)
+            .map((t: any) => ({ ...t, userAddress: typeof t?.userAddress === 'string' ? t.userAddress : '' }));
+          const sanitizedSessions = (Array.isArray(parsed.miningSessions) ? parsed.miningSessions : [])
+            .filter((s: any) => s && typeof s.userAddress === 'string' && s.userAddress.trim().length > 0);
           return {
             ...INITIAL_DATA,
             ...parsed,
             users: sanitizedUsers,
+            nodes: sanitizedNodes,
+            transactions: sanitizedTransactions,
             settings: loadedSettings,
             withdrawalRequests: Array.isArray(parsed.withdrawalRequests) ? parsed.withdrawalRequests : [],
             testnetWallets: Array.isArray(parsed.testnetWallets) && parsed.testnetWallets.length ? parsed.testnetWallets : INITIAL_DATA.testnetWallets,
             testnetTransactions: Array.isArray(parsed.testnetTransactions) && parsed.testnetTransactions.length ? parsed.testnetTransactions : INITIAL_DATA.testnetTransactions,
             testnetSpikeToken: parsed.testnetSpikeToken || INITIAL_DATA.testnetSpikeToken,
-            miningSessions: Array.isArray(parsed.miningSessions) ? parsed.miningSessions : [],
+            miningSessions: sanitizedSessions,
           };
         }
       }
@@ -1073,7 +1081,7 @@ class PersistentDatabase {
     if (userAddress) {
       const norm = userAddress.toLowerCase();
       const hashrateInfo = this.calculateUserHashrate(norm);
-      const userNodes = this.data.nodes.filter((n) => n.userAddress.toLowerCase() === norm);
+      const userNodes = this.data.nodes.filter((n) => String(n?.userAddress || '').toLowerCase() === norm);
       const user = this.getUser(norm);
       const activeSession = this.getActiveMiningSession(norm);
       const isWithin24h = (activeSession && (Date.now() - activeSession.startTime < 86400000)) ||
@@ -1152,7 +1160,7 @@ class PersistentDatabase {
     if (!node) {
       // Check if node matches by name or user
       const normAdmin = admin.toLowerCase();
-      node = this.data.nodes.find((n) => n.name === id || (n.userAddress.toLowerCase() === normAdmin && n.id.includes(id)));
+      node = this.data.nodes.find((n) => n.name === id || (String(n?.userAddress || '').toLowerCase() === normAdmin && String(n.id || '').includes(id)));
     }
     if (!node) return null;
     node.status = status;
@@ -1181,7 +1189,7 @@ class PersistentDatabase {
 
     clientNodes.forEach((cn) => {
       const existing = this.data.nodes.find(
-        (n) => n.id === cn.id || (n.userAddress.toLowerCase() === norm && n.name === cn.name)
+        (n) => n.id === cn.id || (String(n?.userAddress || '').toLowerCase() === norm && n.name === cn.name)
       );
       if (existing) {
         existing.status = cn.status || existing.status;
@@ -1229,7 +1237,7 @@ class PersistentDatabase {
     let list = this.data.transactions;
     if (userAddress) {
       const norm = userAddress.toLowerCase();
-      list = list.filter((t) => t.userAddress.toLowerCase() === norm);
+      list = list.filter((t) => String(t?.userAddress || '').toLowerCase() === norm);
     }
     return list.slice(0, limit);
   }
@@ -1401,8 +1409,8 @@ class PersistentDatabase {
       if (u && (u.hasActivatedMining || u.hasDepositedTreasury || (u.miningCycleStartTime && u.miningCycleStartTime > 0))) {
         return true;
       }
-      return (this.data.nodes || []).some((n) => n.userAddress.toLowerCase() === aNorm && (n.status === 'mining' || n.status === 'idle')) ||
-             (this.data.miningSessions || []).some((s) => s.userAddress.toLowerCase() === aNorm);
+      return (this.data.nodes || []).some((n) => String(n?.userAddress || '').toLowerCase() === aNorm && (n.status === 'mining' || n.status === 'idle')) ||
+             (this.data.miningSessions || []).some((s) => String(s?.userAddress || '').toLowerCase() === aNorm);
     };
 
     allDirects.forEach((d) => {
@@ -2780,7 +2788,7 @@ class PersistentDatabase {
     const all = this.data.testnetTransactions || [];
     if (!address) return all.slice(0, limit);
     const norm = address.toLowerCase();
-    return all.filter((t) => t.userAddress.toLowerCase() === norm).slice(0, limit);
+    return all.filter((t) => String(t?.userAddress || '').toLowerCase() === norm).slice(0, limit);
   }
 
   public getTreasuryInfo() {
@@ -2902,7 +2910,7 @@ class PersistentDatabase {
     user.lastActive = new Date().toISOString();
 
     // Automatically provision and activate Mining Node upon $5 deposit
-    const userNodes = this.data.nodes.filter((n) => n.userAddress.toLowerCase() === norm);
+    const userNodes = this.data.nodes.filter((n) => String(n?.userAddress || '').toLowerCase() === norm);
     let activeNode = userNodes.find((n) => n.status === 'mining');
     if (!activeNode) {
       activeNode = {
@@ -3114,7 +3122,7 @@ class PersistentDatabase {
     user.lastActive = new Date().toISOString();
 
     // Ensure active node exists in fleet
-    const userNodes = this.data.nodes.filter((n) => n.userAddress.toLowerCase() === norm);
+    const userNodes = this.data.nodes.filter((n) => String(n?.userAddress || '').toLowerCase() === norm);
     if (!userNodes.some((n) => n.status === 'mining')) {
       const autoNode: DbMiningNode = {
         id: `spk-node-${session.startTime || Date.now()}-${Math.floor(Math.random() * 1000)}`,
@@ -3146,22 +3154,22 @@ class PersistentDatabase {
 
   public getUserMiningSessions(address: string): DbMiningSession[] {
     if (!this.data.miningSessions) return [];
-    const norm = address.toLowerCase().trim();
-    return this.data.miningSessions.filter((s) => s.userAddress.toLowerCase() === norm);
+    const norm = String(address || '').toLowerCase().trim();
+    return this.data.miningSessions.filter((s) => String(s?.userAddress || '').toLowerCase() === norm);
   }
 
   public getActiveMiningSession(address: string): DbMiningSession | null {
     if (!this.data.miningSessions) return null;
-    const norm = address.toLowerCase().trim();
+    const norm = String(address || '').toLowerCase().trim();
     // 1. Check active session within 24 hours (86,400,000 ms)
     const active = this.data.miningSessions.find(
-      (s) => s.userAddress.toLowerCase() === norm && s.status === 'active' && (Date.now() - s.startTime < 24 * 3600 * 1000)
+      (s) => String(s?.userAddress || '').toLowerCase() === norm && s.status === 'active' && (Date.now() - s.startTime < 24 * 3600 * 1000)
     );
     if (active) return active;
 
     // 2. Fallback: check most recent session within 24h
     const userSessions = this.data.miningSessions
-      .filter((s) => s.userAddress.toLowerCase() === norm)
+      .filter((s) => String(s?.userAddress || '').toLowerCase() === norm)
       .sort((a, b) => b.startTime - a.startTime);
     if (userSessions[0] && (Date.now() - userSessions[0].startTime < 24 * 3600 * 1000)) {
       userSessions[0].status = 'active';
@@ -3179,7 +3187,7 @@ class PersistentDatabase {
     node: DbMiningNode | null;
     session: DbMiningSession | null;
   } {
-    const norm = address.toLowerCase().trim();
+    const norm = String(address || '').toLowerCase().trim();
     const user = this.getUser(norm);
     const hashrateInfo = this.calculateUserHashrate(norm);
     const activeSession = this.getActiveMiningSession(norm);
@@ -3195,7 +3203,7 @@ class PersistentDatabase {
     const is24hActive = cycleStartTime > 0 && elapsed < 86400;
     const secondsRemaining = is24hActive ? Math.max(0, 86400 - elapsed) : 0;
 
-    let userNodes = this.data.nodes.filter((n) => n.userAddress.toLowerCase() === norm);
+    let userNodes = this.data.nodes.filter((n) => String(n?.userAddress || '').toLowerCase() === norm);
     let activeNode = userNodes.find((n) => n.status === 'mining') || null;
 
     if (is24hActive || (user && (user.hasActivatedMining || user.hasDepositedTreasury))) {

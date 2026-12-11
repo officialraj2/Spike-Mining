@@ -19,6 +19,18 @@ import { getUsers as getSqlUsers, getOrCreateUser as getOrCreateSqlUser } from '
 import { db as sqlDb } from './src/db/index.ts';
 import { users as sqlUsersTable, miningNodes as sqlMiningNodesTable, transactions as sqlTransactionsTable } from './src/db/schema.ts';
 import { processAiMiningChat } from './src/server/geminiAi.ts';
+import {
+  getSandboxStatus,
+  topUpSandboxCredits,
+  resetSandboxState,
+  createSandboxApiKey,
+  revokeSandboxApiKey,
+  verifySandboxApiKey,
+  runShieldContractAudit,
+  runTradeMarketCopilot,
+  runDeveloperComputeCompletion,
+  runCreatorStudio,
+} from './src/server/spikeAiGateway.ts';
 import { ethers } from 'ethers';
 
 dotenv.config();
@@ -46,14 +58,14 @@ const PORT = (envPort && envPort !== 8080) ? envPort : ((argPort && argPort !== 
 app.use((req, res, next) => {
   res.header('Access-Control-Allow-Origin', '*');
   res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
-  res.header('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept, Authorization, x-admin-token');
+  res.header('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept, Authorization, x-admin-token, x-spike-api-key');
   if (req.method === 'OPTIONS') {
     return res.sendStatus(200);
   }
   next();
 });
 
-app.use(express.json());
+app.use(express.json({ limit: '6mb' }));
 
 // Handle favicon and robots to prevent 404 console noise
 app.get('/favicon.ico', (_req: Request, res: Response) => {
@@ -1483,6 +1495,173 @@ app.post('/api/ai/chat', async (req: Request, res: Response) => {
   }
 });
 
+// ============================================================
+// SPIKE AI COMPUTE GATEWAY (MASTER WALLET ISOLATED SANDBOX)
+// Zero impact on live user DB, mining cycles, or Firestore.
+// ============================================================
+app.get('/api/ai-gateway/status', requireAdminSignature, (req: any, res: Response) => {
+  try {
+    const ownerAddress = req.adminAddress;
+    res.json({ success: true, sandbox: getSandboxStatus(ownerAddress) });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load AI gateway status' });
+  }
+});
+
+app.post('/api/ai-gateway/credits/topup', requireAdminSignature, (req: any, res: Response) => {
+  try {
+    const amount = Number(req.body?.amountSpk || 250);
+    const sandbox = topUpSandboxCredits(req.adminAddress, amount);
+    res.json({ success: true, sandbox });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to top up sandbox credits' });
+  }
+});
+
+app.post('/api/ai-gateway/sandbox/reset', requireAdminSignature, (req: any, res: Response) => {
+  try {
+    const sandbox = resetSandboxState(req.adminAddress);
+    res.json({ success: true, sandbox });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to reset sandbox' });
+  }
+});
+
+app.post('/api/ai-gateway/keys', requireAdminSignature, (req: any, res: Response) => {
+  try {
+    const label = typeof req.body?.label === 'string' ? req.body.label : 'Master Sandbox Key';
+    const created = createSandboxApiKey(req.adminAddress, label);
+    res.json({
+      success: true,
+      rawKey: created.rawKey,
+      keyRecord: created.keyRecord,
+      sandbox: getSandboxStatus(req.adminAddress),
+    });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to create sandbox API key' });
+  }
+});
+
+app.delete('/api/ai-gateway/keys/:keyId', requireAdminSignature, (req: any, res: Response) => {
+  try {
+    const ok = revokeSandboxApiKey(req.adminAddress, String(req.params.keyId || ''));
+    if (!ok) {
+      res.status(404).json({ success: false, error: 'API key not found.' });
+      return;
+    }
+    res.json({ success: true, sandbox: getSandboxStatus(req.adminAddress) });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to revoke API key' });
+  }
+});
+
+app.post('/api/ai-gateway/shield-audit', requireAdminSignature, async (req: any, res: Response) => {
+  try {
+    const { contractAddress, chainId = '56', language = 'en' } = req.body || {};
+    const result = await runShieldContractAudit({
+      ownerAddress: req.adminAddress,
+      contractAddress: String(contractAddress || ''),
+      chainId: String(chainId || '56'),
+      language: language === 'hi' ? 'hi' : 'en',
+    });
+    res.json({ success: true, ...result });
+  } catch (err: any) {
+    res.status(err?.statusCode || 400).json({ success: false, error: err?.message || 'Contract audit failed' });
+  }
+});
+
+app.post(
+  '/api/ai-gateway/trade-copilot',
+  express.json({ limit: '6mb' }),
+  requireAdminSignature,
+  async (req: any, res: Response) => {
+    try {
+      const {
+        symbol = 'BTCUSDT',
+        timeframe = '4h',
+        language = 'en',
+        userQuestion,
+        chartImageBase64,
+        chartImageMimeType,
+      } = req.body || {};
+
+      const result = await runTradeMarketCopilot({
+        ownerAddress: req.adminAddress,
+        symbol: String(symbol || 'BTCUSDT'),
+        timeframe: String(timeframe || '4h'),
+        language: language === 'hi' ? 'hi' : 'en',
+        userQuestion: typeof userQuestion === 'string' ? userQuestion : undefined,
+        chartImageBase64: typeof chartImageBase64 === 'string' ? chartImageBase64 : undefined,
+        chartImageMimeType: typeof chartImageMimeType === 'string' ? chartImageMimeType : undefined,
+      });
+      res.json({ success: true, ...result });
+    } catch (err: any) {
+      res.status(err?.statusCode || 400).json({ success: false, error: err?.message || 'Market analysis failed' });
+    }
+  }
+);
+
+app.post('/api/ai-gateway/creator-studio', requireAdminSignature, async (req: any, res: Response) => {
+  try {
+    const { format = 'x-thread', topic = '', tone = 'Institutional & Confident', language = 'en' } = req.body || {};
+    const result = await runCreatorStudio({
+      ownerAddress: req.adminAddress,
+      format: String(format),
+      topic: String(topic),
+      tone: String(tone),
+      language: language === 'hi' ? 'hi' : 'en',
+    });
+    res.json({ success: true, ...result });
+  } catch (err: any) {
+    res.status(err?.statusCode || 400).json({ success: false, error: err?.message || 'Creator draft failed' });
+  }
+});
+
+// Developer REST endpoint: accepts either Master-issued sandbox API key (spk_master_...) OR verified Master Wallet session
+app.post('/api/ai-gateway/v1/completions', async (req: any, res: Response) => {
+  try {
+    const authHeader = String(req.headers.authorization || '');
+    const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    const xApiKey = typeof req.headers['x-spike-api-key'] === 'string' ? req.headers['x-spike-api-key'].trim() : '';
+    const candidateApiKey = xApiKey || (bearer.startsWith('spk_master_') ? bearer : '');
+
+    let ownerAddress: string | null = null;
+    let keyRecord: any = undefined;
+
+    if (candidateApiKey) {
+      const verifiedKey = verifySandboxApiKey(candidateApiKey);
+      if (!verifiedKey) {
+        res.status(401).json({ success: false, error: 'Invalid or revoked SPIKE sandbox API key.' });
+        return;
+      }
+      ownerAddress = verifiedKey.ownerAddress;
+      keyRecord = verifiedKey.keyRecord;
+    } else {
+      const adminToken = bearer || (typeof req.headers['x-admin-token'] === 'string' ? req.headers['x-admin-token'].trim() : '');
+      const payload = verifyAdminSessionToken(adminToken, (addr) => db.isMasterUser(addr));
+      if (!payload) {
+        res.status(401).json({
+          success: false,
+          error: 'Unauthorized: Valid Master Wallet session or Master-issued SPIKE sandbox API key required.',
+        });
+        return;
+      }
+      ownerAddress = payload.address;
+    }
+
+    const { prompt, systemPrompt } = req.body || {};
+    const result = await runDeveloperComputeCompletion({
+      ownerAddress,
+      keyRecord,
+      prompt: String(prompt || ''),
+      systemPrompt: typeof systemPrompt === 'string' ? systemPrompt : undefined,
+    });
+    res.json({ success: true, ...result });
+  } catch (err: any) {
+    res.status(err?.statusCode || 400).json({ success: false, error: err?.message || 'Compute API execution failed' });
+  }
+});
+
 app.get('/api/referrals/stats/:address', async (req: Request, res: Response) => {
   const { address } = req.params;
   try {
@@ -2247,6 +2426,26 @@ app.get('/api/bsc/balances/:address', async (req: Request, res: Response) => {
       error: err?.message || 'Error querying BSC RPC',
     });
   }
+});
+
+// Ensure unmatched /api/* routes and Express errors always return JSON (never index.html)
+app.all('/api/*', (req: Request, res: Response) => {
+  res.status(404).json({
+    success: false,
+    error: `API route not found: ${req.method} ${req.originalUrl}`,
+  });
+});
+
+app.use((err: any, req: Request, res: Response, next: any) => {
+  if (req.path.startsWith('/api/')) {
+    const status = Number(err?.status || err?.statusCode || 500);
+    res.status(status).json({
+      success: false,
+      error: err?.message || 'Internal API server error',
+    });
+    return;
+  }
+  next(err);
 });
 
 // ============================================================

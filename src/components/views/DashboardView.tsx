@@ -3,6 +3,11 @@ import { MiningNode, RewardTransaction, HashrateLevelInfo, ReferralStatsData } f
 import { SPIKE_LOGO_URL } from '../../data/mockData';
 import { TradingViewChart } from '../TradingViewChart';
 import { GoldenHawkMiningSection } from '../GoldenHawkMiningSection';
+import {
+  ChristmasCardBackdrop,
+  CHRISTMAS_SNOW_CARD_CLASS,
+  CHRISTMAS_SNOW_SUBCARD_CLASS,
+} from '../ChristmasDashboardBackground';
 
 const BSCSCAN_TOKEN_URL = 'https://bscscan.com/token/0xc213905ac995bCC943c077b7918c8134094A9267';
 export const PANCAKESWAP_PAIR_CONTRACT = '0xdB75fAB72e56492CFE870344D115C57047992F3c';
@@ -55,6 +60,7 @@ interface DashboardViewProps {
   onClaimReferralBonus?: (amount: number) => void;
   onNavigateToReferrals?: () => void;
   isRootWallet?: boolean;
+  christmasThemeEnabled?: boolean;
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
@@ -79,7 +85,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onClaimReferralBonus,
   onNavigateToReferrals,
   isRootWallet = false,
+  christmasThemeEnabled = false,
 }) => {
+  const mutedText = christmasThemeEnabled ? 'text-white' : 'text-slate-400';
+  const mutedSlate = christmasThemeEnabled ? 'text-white' : 'text-[#94a3b8]';
+
   // Testnet Engine & Hashrate Auto-Buy States
   const [testnetWallet, setTestnetWallet] = useState<{
     address: string;
@@ -711,6 +721,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         onDeployMoreNodes={onOpenDeployModal}
         onOpenDepositModal={onOpenDepositModal}
         isRootWallet={isRootWallet}
+        christmasThemeEnabled={christmasThemeEnabled}
         onAutoBuySuccess={(tx, wallet, token) => {
           if (wallet) setTestnetWallet(wallet);
           if (token) setSpikeTokenInfo(token);
@@ -735,12 +746,23 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {/* 3 Primary Metric Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6">
         {/* Card 1: Protocol Hashrate Velocity (Image Spec: Direct Referral Tier) */}
-        <div className="bg-gradient-to-b from-[#122438] via-[#0d1c2d] to-[#081524] rounded-2xl p-5 md:p-6 flex flex-col justify-between relative overflow-hidden group hover:scale-[1.015] transition-all duration-300 border border-[#00F0FF]/40 animate-box-glow-cyan">
-          <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#00F0FF] to-transparent opacity-80 pointer-events-none" />
-          <div className="absolute -right-6 -bottom-6 w-28 h-28 bg-[#00F0FF]/15 rounded-full blur-2xl group-hover:bg-[#00F0FF]/25 transition-all animate-pulse pointer-events-none" />
+        <div
+          className={`bg-gradient-to-b from-[#122438] via-[#0d1c2d] to-[#081524] rounded-2xl p-5 md:p-6 flex flex-col justify-between relative overflow-hidden group hover:scale-[1.015] transition-all duration-300 ${
+            christmasThemeEnabled
+              ? `border-2 ${CHRISTMAS_SNOW_CARD_CLASS}`
+              : 'border border-[#00F0FF]/40 animate-box-glow-cyan'
+          }`}
+        >
+          <ChristmasCardBackdrop enabled={christmasThemeEnabled} index={3} objectPosition="object-[50%_35%]" />
+          {!christmasThemeEnabled && (
+            <>
+              <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#00F0FF] to-transparent opacity-80 pointer-events-none" />
+              <div className="absolute -right-6 -bottom-6 w-28 h-28 bg-[#00F0FF]/15 rounded-full blur-2xl group-hover:bg-[#00F0FF]/25 transition-all animate-pulse pointer-events-none" />
+            </>
+          )}
           <div className="flex items-center justify-between mb-3 relative z-10">
             <div>
-              <span className="text-slate-400 font-body text-xs font-semibold uppercase tracking-wider block">
+              <span className={`${mutedText} font-body text-xs font-semibold uppercase tracking-wider block`}>
                 Hashrate Tier
               </span>
               <div className="flex items-center gap-1.5 mt-1">
@@ -764,11 +786,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <div className="text-3xl lg:text-[38px] leading-tight font-extrabold font-headline text-white mb-1 tabular-nums tracking-tight flex items-baseline gap-2">
               <span>{hashrateInfo?.hashrate ?? 100}</span>
               <span className="text-lg lg:text-xl text-[#00F0FF] font-semibold tracking-normal">VH/s</span>
-              <span className="text-xs text-slate-400 font-body font-normal">
+              <span className={`text-xs ${mutedText} font-body font-normal`}>
                 ({totalHashrate > 0 ? totalHashrate.toFixed(2) : '1.25'} TH/s cluster)
               </span>
             </div>
-            <div className="flex items-center justify-between text-xs text-slate-400 font-body pt-2 border-t border-[#1c2b3b]/80">
+            <div className={`flex items-center justify-between text-xs ${mutedText} font-body pt-2 border-t border-[#1c2b3b]/80`}>
               <span>Total Team: <strong className="text-white font-bold">{Math.max(referralStats?.totalPartners ?? 0, hashrateInfo?.totalTeamCount ?? 0)}</strong></span>
               {hashrateInfo?.nextTier && (
                 <span className="text-[#D4AF37] truncate font-medium">
@@ -780,11 +802,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
 
         {/* Card 2: Active Nodes */}
-        <div className="bg-gradient-to-b from-[#1c2419] via-[#121c27] to-[#091420] rounded-2xl p-5 md:p-6 flex flex-col justify-between relative overflow-hidden group hover:scale-[1.015] transition-all duration-300 border border-[#D4AF37]/40 animate-box-glow-gold">
-          <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#D4AF37] to-transparent opacity-80 pointer-events-none" />
-          <div className="absolute -right-6 -bottom-6 w-28 h-28 bg-[#D4AF37]/15 rounded-full blur-2xl group-hover:bg-[#D4AF37]/25 transition-all animate-pulse pointer-events-none" />
+        <div
+          className={`bg-gradient-to-b from-[#1c2419] via-[#121c27] to-[#091420] rounded-2xl p-5 md:p-6 flex flex-col justify-between relative overflow-hidden group hover:scale-[1.015] transition-all duration-300 ${
+            christmasThemeEnabled
+              ? `border-2 ${CHRISTMAS_SNOW_CARD_CLASS}`
+              : 'border border-[#D4AF37]/40 animate-box-glow-gold'
+          }`}
+        >
+          <ChristmasCardBackdrop enabled={christmasThemeEnabled} index={4} objectPosition="object-[50%_62%]" />
+          {!christmasThemeEnabled && (
+            <>
+              <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#D4AF37] to-transparent opacity-80 pointer-events-none" />
+              <div className="absolute -right-6 -bottom-6 w-28 h-28 bg-[#D4AF37]/15 rounded-full blur-2xl group-hover:bg-[#D4AF37]/25 transition-all animate-pulse pointer-events-none" />
+            </>
+          )}
           <div className="flex items-center justify-between mb-4 relative z-10">
-            <span className="text-slate-400 font-body text-xs font-semibold uppercase tracking-wider">
+            <span className={`${mutedText} font-body text-xs font-semibold uppercase tracking-wider`}>
               Active Nodes
             </span>
             <div className="w-10 h-10 rounded-xl bg-[#D4AF37]/10 border border-[#D4AF37]/30 flex items-center justify-center text-[#D4AF37] shadow-[0_0_12px_rgba(212,175,55,0.25)]">
@@ -796,7 +829,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div className="relative z-10">
             <div className="text-3xl lg:text-[40px] leading-tight font-extrabold font-headline text-white mb-1 tabular-nums tracking-tight">
               {activeNodeCount}{' '}
-              <span className="text-lg lg:text-xl text-slate-400 font-semibold tracking-normal font-body">/ {nodes.length} online</span>
+              <span className={`text-lg lg:text-xl ${mutedText} font-semibold tracking-normal font-body`}>/ {nodes.length} online</span>
             </div>
             <div className="flex items-center gap-2 text-xs text-[#D4AF37] font-semibold font-body">
               <span className="w-2 h-2 rounded-full bg-[#D4AF37] animate-pulse"></span>
@@ -806,13 +839,24 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
 
         {/* Card 3: SPIKE Balance with Instant Nodescan Sell Route */}
-        <div className="bg-gradient-to-b from-[#192438] via-[#0e1d2e] to-[#071322] rounded-2xl p-5 md:p-6 flex flex-col justify-between relative overflow-hidden group hover:scale-[1.015] transition-all duration-300 border border-[#D4AF37]/40 animate-box-glow-hybrid">
-          <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#D4AF37] to-transparent opacity-80 pointer-events-none" />
-          <div className="absolute -right-6 -bottom-6 w-32 h-32 bg-gradient-to-br from-[#D4AF37]/20 to-[#00F0FF]/20 rounded-full blur-2xl group-hover:scale-110 transition-all animate-pulse pointer-events-none" />
+        <div
+          className={`bg-gradient-to-b from-[#192438] via-[#0e1d2e] to-[#071322] rounded-2xl p-5 md:p-6 flex flex-col justify-between relative overflow-hidden group hover:scale-[1.015] transition-all duration-300 ${
+            christmasThemeEnabled
+              ? `border-2 ${CHRISTMAS_SNOW_CARD_CLASS}`
+              : 'border border-[#D4AF37]/40 animate-box-glow-hybrid'
+          }`}
+        >
+          <ChristmasCardBackdrop enabled={christmasThemeEnabled} index={5} objectPosition="object-[50%_40%]" />
+          {!christmasThemeEnabled && (
+            <>
+              <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#D4AF37] to-transparent opacity-80 pointer-events-none" />
+              <div className="absolute -right-6 -bottom-6 w-32 h-32 bg-gradient-to-br from-[#D4AF37]/20 to-[#00F0FF]/20 rounded-full blur-2xl group-hover:scale-110 transition-all animate-pulse pointer-events-none" />
+            </>
+          )}
           
           <div className="relative z-10">
             <div className="flex items-center justify-between mb-4">
-              <span className="text-slate-400 font-body text-xs font-semibold uppercase tracking-wider">
+              <span className={`${mutedText} font-body text-xs font-semibold uppercase tracking-wider`}>
                 SPIKE Balance
               </span>
               <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#D4AF37]/20 to-[#f59e0b]/10 border border-[#D4AF37]/35 flex items-center justify-center text-[#D4AF37] shadow-[0_0_14px_rgba(212,175,55,0.3)] shrink-0">
@@ -834,8 +878,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <span className="text-emerald-400 font-bold font-mono">
                   ≈ ${(((onChainSpkBalance > 0 ? onChainSpkBalance : (testnetWallet?.testnetSpk ?? 0.0))) * (spikeTokenInfo?.currentPrice || 0.8583)).toFixed(2)} USDT
                 </span>
-                <span className="text-[#475569]">•</span>
-                <span className="text-slate-400 font-medium">
+                <span className={christmasThemeEnabled ? 'text-white/70' : 'text-[#475569]'}>•</span>
+                <span className={`${mutedText} font-medium`}>
                   1 SPK = ${(spikeTokenInfo?.currentPrice || 0.8583).toFixed(4)}
                 </span>
               </div>
@@ -865,9 +909,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {/* Main Section: Live Performance Chart (2 cols) & Pool Metrics (1 col) */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Chart Container (2 Cols) */}
-        <div className="lg:col-span-2 bg-gradient-to-b from-[#122130] to-[#081524] rounded-2xl p-5 md:p-6 flex flex-col justify-between shadow-md border border-blue-500/30 animate-box-glow-blue">
+        <div
+          className={`lg:col-span-2 relative overflow-hidden bg-gradient-to-b from-[#122130] to-[#081524] rounded-2xl p-5 md:p-6 flex flex-col justify-between ${
+            christmasThemeEnabled
+              ? `border-2 ${CHRISTMAS_SNOW_CARD_CLASS}`
+              : 'shadow-md border border-blue-500/30 animate-box-glow-blue'
+          }`}
+        >
+          <ChristmasCardBackdrop enabled={christmasThemeEnabled} index={6} objectPosition="object-[50%_38%]" />
           {/* Header Bar */}
-          <div className="flex items-center justify-between gap-3 mb-4 pb-3 border-b border-[#1c2b3b]/80">
+          <div className="relative z-10 flex items-center justify-between gap-3 mb-4 pb-3 border-b border-[#1c2b3b]/80">
             <h2 className="text-lg md:text-xl font-bold font-headline text-white tracking-tight flex items-center gap-2">
               <span>SPIKE (SPK) / USDT Live Trading Terminal</span>
             </h2>
@@ -877,7 +928,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               VIEW 1: LIVE ANIMATED CHART WITH DYNAMIC TICKS & BEACON
              ============================================================ */}
           {chartMode === 'animated-stream' && (
-            <div className="w-full flex flex-col justify-between relative py-1 space-y-3">
+            <div className="w-full flex flex-col justify-between relative z-10 py-1 space-y-3">
               {/* TRADINGVIEW LIVE CANDLESTICK TERMINAL ACCORDING TO SPIKE & USDT TRANSACTIONS */}
               <TradingViewChart
                 pairName="SPIKE (SPK) / USDT [BEP-20]"
@@ -913,8 +964,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               VIEW 3: HASHRATE TELEMETRY (Original)
              ============================================================ */}
           {chartMode === 'hashrate' && (
-            <div className="w-full h-56 md:h-64 flex flex-col justify-end relative py-2">
-              <div className="flex justify-between items-center text-xs font-mono text-[#94a3b8] mb-2">
+            <div className="w-full h-56 md:h-64 flex flex-col justify-end relative z-10 py-2">
+              <div className={`flex justify-between items-center text-xs font-mono ${mutedSlate} mb-2`}>
                 <span>Active Global Hashrate Output</span>
                 <div className="flex items-center gap-1">
                   {(['24H', '7D', '30D'] as const).map((t) => (
@@ -1008,13 +1059,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     }}
                   >
                     <div className="text-[#00F0FF] font-bold tabular-nums">{hoveredDataPoint.hashrate}</div>
-                    <div className="text-[10px] text-[#94a3b8]">{hoveredDataPoint.time}</div>
+                    <div className={`text-[10px] ${mutedSlate}`}>{hoveredDataPoint.time}</div>
                   </div>
                 )}
               </div>
 
               {/* Time labels matching Image 2 */}
-              <div className="flex justify-between text-xs text-[#94a3b8] mt-4 font-mono">
+              <div className={`flex justify-between text-xs ${mutedSlate} mt-4 font-mono`}>
                 {currentChart.timeLabels.map((lbl, idx) => (
                   <span
                     key={idx}
@@ -1029,34 +1080,41 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
 
         {/* Quick Stats / Pool Info (1 Col) */}
-        <div className="bg-gradient-to-b from-[#122130] to-[#091524] rounded-2xl p-5 md:p-6 flex flex-col justify-between shadow-md border border-purple-500/30 animate-box-glow-purple">
-          <div>
+        <div
+          className={`relative overflow-hidden bg-gradient-to-b from-[#122130] to-[#091524] rounded-2xl p-5 md:p-6 flex flex-col justify-between ${
+            christmasThemeEnabled
+              ? `border-2 ${CHRISTMAS_SNOW_CARD_CLASS}`
+              : 'shadow-md border border-purple-500/30 animate-box-glow-purple'
+          }`}
+        >
+          <ChristmasCardBackdrop enabled={christmasThemeEnabled} index={7} objectPosition="object-[50%_58%]" />
+          <div className="relative z-10">
             <h2 className="text-lg md:text-xl font-bold font-headline text-white mb-1 tracking-tight">
               Pool Metrics
             </h2>
-            <p className="text-xs text-[#94a3b8] mb-5">BSC Smart Contract Overview</p>
+            <p className={`text-xs ${mutedSlate} mb-5`}>BSC Smart Contract Overview</p>
 
             <div className="space-y-3">
-              <div className="flex items-center justify-between p-3 rounded-xl bg-[#1c2b3b] border border-[#1c2b3b]/60">
-                <span className="text-[#94a3b8] text-xs font-medium">Network Difficulty</span>
+              <div className={`flex items-center justify-between p-3 rounded-xl border ${christmasThemeEnabled ? CHRISTMAS_SNOW_SUBCARD_CLASS : 'bg-[#1c2b3b] border-[#1c2b3b]/60'}`}>
+                <span className={`${mutedSlate} text-xs font-medium`}>Network Difficulty</span>
                 <span className="text-white font-headline font-semibold text-sm tabular-nums">
                   48.25 P
                 </span>
               </div>
-              <div className="flex items-center justify-between p-3 rounded-xl bg-[#1c2b3b] border border-[#1c2b3b]/60">
-                <span className="text-[#94a3b8] text-xs font-medium">Current Block Reward</span>
+              <div className={`flex items-center justify-between p-3 rounded-xl border ${christmasThemeEnabled ? CHRISTMAS_SNOW_SUBCARD_CLASS : 'bg-[#1c2b3b] border-[#1c2b3b]/60'}`}>
+                <span className={`${mutedSlate} text-xs font-medium`}>Current Block Reward</span>
                 <span className="text-[#D4AF37] font-headline font-semibold text-sm tabular-nums">
                   3.20 USDT
                 </span>
               </div>
-              <div className="flex items-center justify-between p-3 rounded-xl bg-[#1c2b3b] border border-[#1c2b3b]/60">
-                <span className="text-[#94a3b8] text-xs font-medium">Gas Fee Estimate</span>
+              <div className={`flex items-center justify-between p-3 rounded-xl border ${christmasThemeEnabled ? CHRISTMAS_SNOW_SUBCARD_CLASS : 'bg-[#1c2b3b] border-[#1c2b3b]/60'}`}>
+                <span className={`${mutedSlate} text-xs font-medium`}>Gas Fee Estimate</span>
                 <span className="text-white font-mono font-medium text-xs tabular-nums">
                   0.00042 BNB
                 </span>
               </div>
-              <div className="flex items-center justify-between p-3 rounded-xl bg-[#1c2b3b] border border-[#1c2b3b]/60">
-                <span className="text-[#94a3b8] text-xs font-medium">Contract Uptime</span>
+              <div className={`flex items-center justify-between p-3 rounded-xl border ${christmasThemeEnabled ? CHRISTMAS_SNOW_SUBCARD_CLASS : 'bg-[#1c2b3b] border-[#1c2b3b]/60'}`}>
+                <span className={`${mutedSlate} text-xs font-medium`}>Contract Uptime</span>
                 <span className="text-[#00F0FF] font-headline font-semibold text-sm tabular-nums">
                   99.98%
                 </span>
@@ -1065,10 +1123,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
 
           {/* Audited Contract Card */}
-          <div className="mt-5 pt-3">
+          <div className="relative z-10 mt-5 pt-3">
             <div
               onClick={onOpenAuditModal}
-              className="p-3.5 rounded-xl bg-[#010f1e] hover:bg-[#0a0f1d] border border-emerald-500/35 flex items-center justify-between cursor-pointer transition-all group animate-box-glow-emerald"
+              className={`p-3.5 rounded-xl border flex items-center justify-between cursor-pointer transition-all group ${
+                christmasThemeEnabled
+                  ? 'bg-[#07131e]/80 hover:bg-[#0c1d2b]/90 backdrop-blur-sm border-white/70 shadow-[0_0_16px_rgba(255,255,255,0.16)]'
+                  : 'border-emerald-500/35 bg-[#010f1e] hover:bg-[#0a0f1d] animate-box-glow-emerald'
+              }`}
             >
               <div className="flex items-center gap-3">
                 <span className="material-symbols-outlined text-[#D4AF37] text-[24px]">
@@ -1078,10 +1140,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <div className="text-xs sm:text-sm font-bold font-headline text-white group-hover:text-[#00F0FF] transition-colors tracking-wide">
                     Audited Contract
                   </div>
-                  <div className="text-xs text-slate-400 font-body">CertiK Secure Level 2</div>
+                  <div className={`text-xs ${mutedText} font-body`}>CertiK Secure Level 2</div>
                 </div>
               </div>
-              <span className="material-symbols-outlined text-slate-400 text-sm group-hover:text-[#00F0FF] group-hover:translate-x-0.5 transition-all">
+              <span className={`material-symbols-outlined ${mutedText} text-sm group-hover:text-[#00F0FF] group-hover:translate-x-0.5 transition-all`}>
                 open_in_new
               </span>
             </div>

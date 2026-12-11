@@ -1,4 +1,4 @@
-export type TabType = 'home' | 'dashboard' | 'mining-nodes' | 'referrals' | 'withdraw-history' | 'why-spike' | 'roadmap' | 'admin' | 'swap';
+export type TabType = 'home' | 'dashboard' | 'mining-nodes' | 'referrals' | 'withdraw-history' | 'why-spike' | 'roadmap' | 'admin' | 'swap' | 'ai-gateway';
 
 export interface AdminMetrics {
   totalUsers: number;

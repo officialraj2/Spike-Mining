@@ -183,7 +183,7 @@ export async function loadFirestoreDataIntoDb(dbInstance: any): Promise<{
           refAddr = resolved;
         } else if (/^[a-f0-9]{6}$/i.test(codeSlice)) {
           const matchU = dbInstance.data.users.find((u: any) =>
-            u.address.toLowerCase().includes(codeSlice)
+            String(u?.address || '').toLowerCase().includes(codeSlice)
           );
           if (matchU) {
             refAddr = matchU.address;
@@ -195,12 +195,12 @@ export async function loadFirestoreDataIntoDb(dbInstance: any): Promise<{
       const existingIdx = dbInstance.data.referrals.findIndex(
         (r: any) =>
           r.id === d.id ||
-          r.refereeAddress.toLowerCase() === refereeAddr.toLowerCase()
+          String(r?.refereeAddress || '').toLowerCase() === refereeAddr.toLowerCase()
       );
 
       if (existingIdx >= 0) {
         const existing = dbInstance.data.referrals[existingIdx];
-        if (existing.referrerAddress.toLowerCase() !== refAddr.toLowerCase()) {
+        if (String(existing?.referrerAddress || '').toLowerCase() !== refAddr.toLowerCase()) {
           existing.referrerAddress = refAddr;
           referralsLoaded++;
         }
@@ -237,14 +237,18 @@ export async function loadFirestoreDataIntoDb(dbInstance: any): Promise<{
     try {
       const nodesSnap = await getDocs(collection(firestore, 'nodes'));
       nodesSnap.forEach((d) => {
-        const data = d.data();
+        const data = d.data() || {};
         const nodeId = data.id || d.id;
         if (!nodeId) return;
+        const cleanUserAddr = typeof data.userAddress === 'string' ? data.userAddress.trim() : '';
+        // Skip synthetic probe or orphaned node documents without a wallet owner
+        if (!cleanUserAddr || String(nodeId).startsWith('probe_')) return;
+        const normalizedNode = { ...data, id: nodeId, userAddress: cleanUserAddr };
         const existingIdx = dbInstance.data.nodes.findIndex((n: any) => n.id === nodeId);
         if (existingIdx >= 0) {
-          dbInstance.data.nodes[existingIdx] = { ...dbInstance.data.nodes[existingIdx], ...data };
+          dbInstance.data.nodes[existingIdx] = { ...dbInstance.data.nodes[existingIdx], ...normalizedNode };
         } else {
-          dbInstance.data.nodes.push({ ...data, id: nodeId });
+          dbInstance.data.nodes.push(normalizedNode);
           nodesLoaded++;
         }
       });
@@ -256,12 +260,15 @@ export async function loadFirestoreDataIntoDb(dbInstance: any): Promise<{
     try {
       const txSnap = await getDocs(collection(firestore, 'transactions'));
       txSnap.forEach((d) => {
-        const data = d.data();
+        const data = d.data() || {};
         const txId = data.id || d.id;
         if (!txId) return;
-        const exists = dbInstance.data.transactions.some((t: any) => t.id === txId || t.txHash === data.txHash);
+        const cleanUserAddr = typeof data.userAddress === 'string' ? data.userAddress.trim() : '';
+        const exists = dbInstance.data.transactions.some(
+          (t: any) => t.id === txId || (data.txHash && t.txHash === data.txHash)
+        );
         if (!exists) {
-          dbInstance.data.transactions.push({ ...data, id: txId });
+          dbInstance.data.transactions.push({ ...data, id: txId, userAddress: cleanUserAddr });
           transactionsLoaded++;
         }
       });
@@ -299,8 +306,8 @@ export async function loadFirestoreDataIntoDb(dbInstance: any): Promise<{
           }
 
           // Ensure node is in fleet
-          const hasMiningNode = dbInstance.data.nodes.some(
-            (n: any) => n.userAddress.toLowerCase() === userAddress && n.status === 'mining'
+          const hasMiningNode = (dbInstance.data.nodes || []).some(
+            (n: any) => String(n?.userAddress || '').toLowerCase() === userAddress && n.status === 'mining'
           );
           if (!hasMiningNode) {
             dbInstance.data.nodes.unshift({
@@ -381,18 +388,18 @@ export async function syncReferralsForUser(dbInstance: any, walletAddress: strin
         if (refAddr.startsWith('spk-') || refAddr.startsWith('spike-')) {
           const slice = refAddr.replace(/^(spike-|spk-)/i, '').toLowerCase();
           const matchUser = dbInstance.data.users.find((u: any) =>
-            u.address.toLowerCase().includes(slice)
+            String(u?.address || '').toLowerCase().includes(slice)
           );
-          if (matchUser) refAddr = matchUser.address.toLowerCase();
+          if (matchUser) refAddr = String(matchUser.address || '').toLowerCase();
         }
 
         const existingIdx = dbInstance.data.referrals.findIndex(
-          (r: any) => r.id === d.id || r.refereeAddress.toLowerCase() === refereeAddr
+          (r: any) => r.id === d.id || String(r?.refereeAddress || '').toLowerCase() === refereeAddr
         );
 
         if (existingIdx >= 0) {
           const existing = dbInstance.data.referrals[existingIdx];
-          if (existing.referrerAddress.toLowerCase() !== refAddr) {
+          if (String(existing?.referrerAddress || '').toLowerCase() !== refAddr) {
             existing.referrerAddress = refAddr;
             updatedCount++;
           }
