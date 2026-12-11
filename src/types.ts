@@ -86,6 +86,7 @@ export interface AdminSettings {
   pancakeRouterAddress?: string;
   pancakePairAddress?: string;
   testnetFastCycleEnabled?: boolean;
+  christmasThemeEnabled?: boolean;
   maintenanceMode: boolean;
   maintenanceMessage?: string;
   stratumPoolUrl: string;

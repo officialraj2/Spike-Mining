@@ -352,6 +352,9 @@ export async function loadFirestoreDataIntoDb(dbInstance: any): Promise<{
         ) {
           mergedSettings.treasuryWalletAddress = '0xD833e2f6fC850cFe3B39F49e34F9231f0AB2b6bF';
         }
+        if (typeof mergedSettings.christmasThemeEnabled !== 'boolean') {
+          mergedSettings.christmasThemeEnabled = true;
+        }
         dbInstance.data.settings = mergedSettings;
       }
     } catch {}

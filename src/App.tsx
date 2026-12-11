@@ -259,30 +259,9 @@ export default function App() {
   const isMasterUser = Boolean(verifiedAdminSession);
   const isAdmin = Boolean(verifiedAdminSession);
 
-  // Master-only UI preview state for User Dashboard Christmas Emerald theme (zero logic/DB impact)
-  const [masterChristmasEnabled, setMasterChristmasEnabled] = useState<boolean>(() => {
-    try {
-      const saved = localStorage.getItem('spike_master_christmas_dashboard');
-      return saved === null ? true : saved === 'true';
-    } catch {
-      return true;
-    }
-  });
-
-  const canPreviewChristmasDashboard = Boolean(
-    (isMasterWalletEligible || isMasterUser) && activeTab === 'dashboard'
-  );
-  const isMasterChristmasDashboard = Boolean(canPreviewChristmasDashboard && masterChristmasEnabled);
-
-  const toggleMasterChristmasTheme = () => {
-    setMasterChristmasEnabled((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem('spike_master_christmas_dashboard', String(next));
-      } catch {}
-      return next;
-    });
-  };
+  // Global Admin-controlled Christmas Dashboard theme (live for all users; ON/OFF toggle strictly in Admin Panel)
+  const isChristmasThemeGloballyEnabled = globalSettings?.christmasThemeEnabled ?? true;
+  const isChristmasDashboard = Boolean(activeTab === 'dashboard' && isChristmasThemeGloballyEnabled);
 
   // Admin Cross-Verify User Panel Inspector State (100% isolated from Admin's walletAddress)
   const [inspectedWallet, setInspectedWallet] = useState<string | null>(null);
@@ -551,26 +530,59 @@ export default function App() {
     };
   }, [inspectedWallet, isAdmin, globalSettings]);
 
-  // Real-time synchronization of project-wide global settings
+  // Real-time synchronization of project-wide global settings (Backend API + Cloud Firestore live listener)
   useEffect(() => {
+    const mergeGlobalSettings = (incoming: Partial<AdminSettings> | null | undefined) => {
+      if (!incoming || typeof incoming !== 'object') return;
+      setGlobalSettings((prev) => {
+        const merged = { ...(prev || {}), ...incoming } as AdminSettings;
+        try {
+          localStorage.setItem('spike_global_settings', JSON.stringify(merged));
+        } catch {}
+        return merged;
+      });
+    };
+
     const fetchGlobalSettings = () => {
       fetch('/api/settings')
-        .then((r) => r.json())
+        .then((r) => (r.ok ? r.json() : null))
         .then((data) => {
           if (data && data.settings) {
-            setGlobalSettings(data.settings);
-            try {
-              localStorage.setItem('spike_global_settings', JSON.stringify(data.settings));
-            } catch {}
+            mergeGlobalSettings(data.settings);
           }
         })
         .catch(() => {});
     };
+
     fetchGlobalSettings();
-    const handleSettingsUpdate = () => fetchGlobalSettings();
+
+    let unsubGlobalSettings: (() => void) | undefined;
+    try {
+      unsubGlobalSettings = onSnapshot(
+        doc(firestoreDb, 'settings', 'global'),
+        (snap) => {
+          if (snap.exists()) {
+            const fsData = snap.data() as Partial<AdminSettings>;
+            mergeGlobalSettings(fsData);
+          }
+        },
+        () => {}
+      );
+    } catch {}
+
+    const handleSettingsUpdate = (ev: Event) => {
+      const customEv = ev as CustomEvent<Partial<AdminSettings>>;
+      if (customEv?.detail && typeof customEv.detail === 'object') {
+        mergeGlobalSettings(customEv.detail);
+      } else {
+        fetchGlobalSettings();
+      }
+    };
+
     window.addEventListener('spike_settings_updated', handleSettingsUpdate);
     return () => {
       window.removeEventListener('spike_settings_updated', handleSettingsUpdate);
+      if (unsubGlobalSettings) unsubGlobalSettings();
     };
   }, []);
 
@@ -2705,7 +2717,7 @@ export default function App() {
             walletAddress={viewWalletAddress}
             hashrateInfo={viewHashrateInfo}
             isRootWallet={viewIsRootWallet}
-            christmasThemeEnabled={isMasterChristmasDashboard}
+            christmasThemeEnabled={isChristmasDashboard}
             onNavigateToReferrals={() => handleTabChange('referrals')}
             onClaimReferralBonus={
               isInspectMode
@@ -2883,7 +2895,7 @@ export default function App() {
 
         {/* Mobile Device Frame - Perfectly fits into single screen without overflow */}
         <div className="w-[390px] max-w-[calc(100vw-16px)] h-[min(844px,calc(100vh-64px))] bg-[#051424] rounded-[36px] sm:rounded-[44px] border-[7px] sm:border-[10px] border-[#1c2b3b] shadow-[0_0_60px_rgba(0,0,0,0.85),0_0_35px_rgba(0,240,255,0.18)] flex flex-col overflow-hidden relative">
-          {isMasterChristmasDashboard && <ChristmasDashboardBackground contained />}
+          {isChristmasDashboard && <ChristmasDashboardBackground contained />}
 
           {/* Dynamic Island / Speaker Notch */}
           <div className="w-full h-8 bg-[#051424]/90 flex items-center justify-between px-7 shrink-0 z-50 pt-1 text-[11px] font-mono text-[#c6c6cc]">
@@ -3038,9 +3050,9 @@ export default function App() {
 
   // Standard Auto-Responsive / Desktop Layout
   return (
-    <div className={`${isMasterChristmasDashboard ? 'bg-[#031510]' : 'bg-[#051424]'} min-h-screen text-[#d4e4fa] font-body flex flex-col relative overflow-x-hidden transition-colors duration-300`}>
-      {/* Background: Master-Only Christmas Emerald Preview on User Dashboard, otherwise standard Blockchain Background */}
-      {isMasterChristmasDashboard ? <ChristmasDashboardBackground /> : <BlockchainBackground />}
+    <div className={`${isChristmasDashboard ? 'bg-[#031510]' : 'bg-[#051424]'} min-h-screen text-[#d4e4fa] font-body flex flex-col relative overflow-x-hidden transition-colors duration-300`}>
+      {/* Background: Global Admin-controlled Christmas Dashboard theme when active, otherwise standard Blockchain Background */}
+      {isChristmasDashboard ? <ChristmasDashboardBackground /> : <BlockchainBackground />}
 
       {/* Desktop Sidebar (Shown for internal views or admin when logged in) */}
       {isWalletConnected && activeTab !== 'home' && (
@@ -3086,17 +3098,6 @@ export default function App() {
         </main>
       </div>
 
-      {/* Master-Only Christmas Dashboard Preview Switch (Strictly hidden from all regular users) */}
-      {canPreviewChristmasDashboard && (
-        <button
-          type="button"
-          onClick={toggleMasterChristmasTheme}
-          title="Master Wallet Preview: Toggle Christmas Dashboard Theme"
-          className="fixed bottom-[74px] sm:bottom-6 left-4 md:left-[272px] z-40 px-3.5 py-2 rounded-xl bg-[#062119]/90 hover:bg-[#0a3025] border border-[#D4AF37]/50 text-xs font-medium text-[#fde68a] shadow-lg backdrop-blur-md transition-colors cursor-pointer whitespace-nowrap"
-        >
-          {masterChristmasEnabled ? 'Christmas Preview: On' : 'Christmas Preview: Off'}
-        </button>
-      )}
 
       {/* Mobile Bottom Navigation Bar (Visible on mobile screens) */}
       <MobileBottomNav

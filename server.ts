@@ -628,7 +628,7 @@ app.get('/api/admin/settings', requireAdminSignature, (req: Request, res: Respon
 app.post('/api/admin/settings', requireAdminSignature, (req: Request, res: Response) => {
   const { adminUser = 'Master Admin', ...settingsPatch } = req.body;
   const updated = db.updateSettings(settingsPatch, adminUser);
-  syncDocument('settings', 'global_config', updated).catch(() => {});
+  syncDocument('settings', 'global', updated).catch(() => {});
   res.json({ success: true, settings: updated });
 });
 

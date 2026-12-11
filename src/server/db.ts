@@ -83,6 +83,7 @@ export interface DbSettings {
   pancakeRouterAddress: string;
   pancakePairAddress: string;
   testnetFastCycleEnabled: boolean;
+  christmasThemeEnabled: boolean;
   maintenanceMode: boolean;
   maintenanceMessage?: string;
   stratumPoolUrl: string;
@@ -256,6 +257,7 @@ const INITIAL_DATA: DatabaseSchema = {
     pancakeRouterAddress: '0x13f4EA83D0bd40E75C8222255bc855a974568Dd4',
     pancakePairAddress: '0xdB75fAB72e56492CFE870344D115C57047992F3c',
     testnetFastCycleEnabled: false,
+    christmasThemeEnabled: true,
     maintenanceMode: false,
     stratumPoolUrl: 'stratum+tcp://pool.spikenodes.com:443',
     bscContractAddress: '0x3471e07c4d2f7e11c155760a7b386e616b5c3715',
@@ -402,7 +404,9 @@ class PersistentDatabase {
           if (!loadedSettings.maintenanceMessage) {
             loadedSettings.maintenanceMessage = 'Spike Stratum Protocol is currently undergoing scheduled network maintenance.';
           }
-          delete (loadedSettings as any).christmasThemeEnabled;
+          if (typeof loadedSettings.christmasThemeEnabled !== 'boolean') {
+            loadedSettings.christmasThemeEnabled = true;
+          }
           delete (loadedSettings as any).snowfallEnabled;
           delete (loadedSettings as any).snowfallIntensity;
           delete (loadedSettings as any).holidayGreetingText;
@@ -2049,6 +2053,7 @@ class PersistentDatabase {
         pancakeRouterAddress: '0x13f4EA83D0bd40E75C8222255bc855a974568Dd4',
         pancakePairAddress: '0xdB75fAB72e56492CFE870344D115C57047992F3c',
         testnetFastCycleEnabled: false,
+        christmasThemeEnabled: true,
         maintenanceMode: false,
         stratumPoolUrl: 'stratum+tcp://pool.spikenodes.com:443',
         bscContractAddress: '0x3471e07c4d2f7e11c155760a7b386e616b5c3715',

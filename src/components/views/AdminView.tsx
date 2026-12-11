@@ -9,7 +9,7 @@ import {
 } from '../../types';
 import { getAllWithdrawals, approveWithdrawal, rejectWithdrawal } from '../../services/firestoreWithdrawals';
 import { db as firestoreDb } from '../../firebase';
-import { collection, doc, getDocs, getDoc, onSnapshot } from 'firebase/firestore';
+import { collection, doc, getDocs, getDoc, onSnapshot, setDoc } from 'firebase/firestore';
 import {
   authenticateMasterWalletWithSignature,
   clearAdminSession,
@@ -97,6 +97,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
   // Master User Control State
   const [newMasterInput, setNewMasterInput] = useState('');
   const [isSavingMasterSettings, setIsSavingMasterSettings] = useState(false);
+  const [isTogglingChristmasTheme, setIsTogglingChristmasTheme] = useState(false);
   const [masterUserSearch, setMasterUserSearch] = useState('');
 
   // Cryptographic Master Wallet signature authentication state
@@ -561,6 +562,10 @@ export const AdminView: React.FC<AdminViewProps> = ({
       unsubSettings = onSnapshot(doc(firestoreDb, 'settings', 'global'), (snap) => {
         if (snap.exists()) {
           const data = snap.data();
+          if (typeof data?.christmasThemeEnabled === 'boolean') {
+            setSettings((prev) => (prev ? { ...prev, christmasThemeEnabled: data.christmasThemeEnabled } : (data as AdminSettings)));
+            setSettingsForm((prev) => ({ ...prev, christmasThemeEnabled: data.christmasThemeEnabled }));
+          }
           if (data?.treasuryWalletAddress) {
             setTreasuryAddressInput((prev) => prev || data.treasuryWalletAddress);
           }
@@ -846,19 +851,59 @@ export const AdminView: React.FC<AdminViewProps> = ({
         ...(cleanTreasury ? { treasuryWalletAddress: cleanTreasury } : {}),
         adminUser: 'Admin Dashboard',
       };
-      const res = await fetch('/api/admin/settings', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...getAdminAuthHeaders() },
-        body: JSON.stringify(payload),
-      });
-      if (res.ok) {
-        if (cleanTreasury) {
-          window.dispatchEvent(
-            new CustomEvent('treasuryUpdated', { detail: { treasuryWalletAddress: cleanTreasury } })
-          );
+      const updatedLocal = {
+        ...(settings || {}),
+        ...settingsForm,
+        ...(cleanTreasury ? { treasuryWalletAddress: cleanTreasury } : {}),
+        updatedAt: new Date().toISOString(),
+      } as AdminSettings;
+
+      let apiOk = false;
+      let savedSettings: AdminSettings = updatedLocal;
+      try {
+        const res = await fetch('/api/admin/settings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...getAdminAuthHeaders() },
+          body: JSON.stringify(payload),
+        });
+        if (res.ok) {
+          apiOk = true;
+          const data = await safeJsonParse(res);
+          if (data?.settings) savedSettings = data.settings;
         }
-        onNotify?.('Settings Saved', 'System configuration updated in backend database', 'success');
+      } catch {}
+
+      let fsOk = false;
+      try {
+        await setDoc(
+          doc(firestoreDb, 'settings', 'global'),
+          {
+            ...savedSettings,
+            maintenanceMode: Boolean(savedSettings.maintenanceMode),
+            christmasThemeEnabled: savedSettings.christmasThemeEnabled ?? true,
+            updatedAt: new Date().toISOString(),
+          },
+          { merge: true }
+        );
+        fsOk = true;
+      } catch {}
+
+      if (apiOk || fsOk) {
+        setSettings(savedSettings);
+        setSettingsForm(savedSettings);
+        try {
+          localStorage.setItem('spike_global_settings', JSON.stringify(savedSettings));
+          window.dispatchEvent(new CustomEvent('spike_settings_updated', { detail: savedSettings }));
+          if (cleanTreasury) {
+            window.dispatchEvent(
+              new CustomEvent('treasuryUpdated', { detail: { treasuryWalletAddress: cleanTreasury } })
+            );
+          }
+        } catch {}
+        onNotify?.('Settings Saved', 'System configuration updated globally across all users', 'success');
         fetchAllData(true);
+      } else {
+        onNotify?.('Error', 'Failed to save settings', 'error');
       }
     } catch {
       onNotify?.('Error', 'Failed to save settings', 'error');
@@ -875,17 +920,46 @@ export const AdminView: React.FC<AdminViewProps> = ({
         ...settingsForm,
         ...(cleanTreasury ? { treasuryWalletAddress: cleanTreasury } : {}),
       };
-      const res = await fetch('/api/admin/settings', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...getAdminAuthHeaders() },
-        body: JSON.stringify({
-          ...payload,
-          adminUser: currentWallet || 'Master User',
-        }),
-      });
-      if (res.ok) {
-        const data = await safeJsonParse(res);
-        const updated = data?.settings || payload;
+      const fallbackUpdated = {
+        ...(settings || {}),
+        ...payload,
+        updatedAt: new Date().toISOString(),
+      } as AdminSettings;
+
+      let apiOk = false;
+      let updated: AdminSettings = fallbackUpdated;
+      try {
+        const res = await fetch('/api/admin/settings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...getAdminAuthHeaders() },
+          body: JSON.stringify({
+            ...payload,
+            adminUser: currentWallet || 'Master User',
+          }),
+        });
+        if (res.ok) {
+          apiOk = true;
+          const data = await safeJsonParse(res);
+          updated = (data?.settings || fallbackUpdated) as AdminSettings;
+        }
+      } catch {}
+
+      let fsOk = false;
+      try {
+        await setDoc(
+          doc(firestoreDb, 'settings', 'global'),
+          {
+            ...updated,
+            maintenanceMode: Boolean(updated.maintenanceMode),
+            christmasThemeEnabled: updated.christmasThemeEnabled ?? true,
+            updatedAt: new Date().toISOString(),
+          },
+          { merge: true }
+        );
+        fsOk = true;
+      } catch {}
+
+      if (apiOk || fsOk) {
         setSettings(updated);
         setSettingsForm(updated);
         try {
@@ -901,7 +975,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
         onNotify?.(
           'Project-Wide Settings Live!',
-          'All $10 mining protocol parameters and milestone settings are now saved and active project-wide!',
+          'All $10 mining protocol parameters and global theme settings are now saved and active project-wide!',
           'success'
         );
         fetchAllData(true);
@@ -912,6 +986,83 @@ export const AdminView: React.FC<AdminViewProps> = ({
       onNotify?.('Error', 'Failed to broadcast master configuration', 'error');
     } finally {
       setIsSavingMasterSettings(false);
+    }
+  };
+
+  // Instant 1-Click Global Christmas Dashboard Theme Switch (Admin Panel Only -> Live for All Users)
+  const isChristmasThemeLive = (settingsForm.christmasThemeEnabled ?? settings?.christmasThemeEnabled ?? true) !== false;
+
+  const handleToggleChristmasTheme = async (explicitNext?: boolean) => {
+    if (isTogglingChristmasTheme) return;
+    const nextEnabled = typeof explicitNext === 'boolean' ? explicitNext : !isChristmasThemeLive;
+    setIsTogglingChristmasTheme(true);
+    try {
+      const mergedLocal = {
+        ...(settings || {}),
+        ...settingsForm,
+        christmasThemeEnabled: nextEnabled,
+        maintenanceMode: Boolean(settingsForm.maintenanceMode ?? settings?.maintenanceMode ?? false),
+        updatedAt: new Date().toISOString(),
+      } as AdminSettings;
+
+      setSettings(mergedLocal);
+      setSettingsForm(mergedLocal);
+
+      let apiOk = false;
+      let syncedSettings: AdminSettings = mergedLocal;
+      try {
+        const res = await fetch('/api/admin/settings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...getAdminAuthHeaders() },
+          body: JSON.stringify({
+            christmasThemeEnabled: nextEnabled,
+            adminUser: currentWallet || 'Master Admin',
+          }),
+        });
+        if (res.ok) {
+          apiOk = true;
+          const data = await safeJsonParse(res);
+          if (data?.settings) {
+            syncedSettings = { ...data.settings, christmasThemeEnabled: nextEnabled };
+          }
+        }
+      } catch {}
+
+      let fsOk = false;
+      try {
+        await setDoc(
+          doc(firestoreDb, 'settings', 'global'),
+          {
+            christmasThemeEnabled: nextEnabled,
+            maintenanceMode: Boolean(syncedSettings.maintenanceMode),
+            updatedAt: new Date().toISOString(),
+          },
+          { merge: true }
+        );
+        fsOk = true;
+      } catch {}
+
+      if (apiOk || fsOk) {
+        setSettings(syncedSettings);
+        setSettingsForm(syncedSettings);
+        try {
+          localStorage.setItem('spike_global_settings', JSON.stringify(syncedSettings));
+          window.dispatchEvent(new CustomEvent('spike_settings_updated', { detail: syncedSettings }));
+        } catch {}
+        onNotify?.(
+          nextEnabled ? 'Christmas Theme Live' : 'Christmas Theme Turned Off',
+          nextEnabled
+            ? 'Christmas User Dashboard theme & snowfall is now LIVE for all users.'
+            : 'Christmas theme disabled globally. All users now see the standard SPIKE dashboard.',
+          nextEnabled ? 'success' : 'info'
+        );
+      } else {
+        onNotify?.('Theme Sync Failed', 'Could not update Christmas theme setting. Please try again.', 'error');
+      }
+    } catch {
+      onNotify?.('Theme Sync Failed', 'Could not update Christmas theme setting.', 'error');
+    } finally {
+      setIsTogglingChristmasTheme(false);
     }
   };
 
@@ -1230,6 +1381,29 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
           {/* Quick Action & Link Tools */}
           <div className="flex flex-wrap items-center gap-2.5">
+            {/* Global Christmas Dashboard Theme Instant ON/OFF Toggle (Admin Only) */}
+            <button
+              type="button"
+              onClick={() => handleToggleChristmasTheme()}
+              disabled={isTogglingChristmasTheme}
+              className={`px-4 py-2.5 rounded-xl text-xs font-mono font-bold transition-all flex items-center gap-2 shadow-sm cursor-pointer disabled:opacity-60 border ${
+                isChristmasThemeLive
+                  ? 'bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border-emerald-400/60 shadow-[0_0_16px_rgba(16,185,129,0.22)]'
+                  : 'bg-[#122130] hover:bg-[#1c2b3b] text-[#94a3b8] border-[#1c2b3b] hover:border-white/30'
+              }`}
+              title="Toggle Christmas User Dashboard Theme globally for all users"
+            >
+              <span className="material-symbols-outlined text-[18px] text-white">
+                {isTogglingChristmasTheme ? 'progress_activity' : 'ac_unit'}
+              </span>
+              <span>Christmas Theme: {isChristmasThemeLive ? 'ON' : 'OFF'}</span>
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  isChristmasThemeLive ? 'bg-emerald-400 animate-pulse' : 'bg-slate-500'
+                }`}
+              />
+            </button>
+
             {/* Direct Link Copier */}
             <button
               onClick={copyAdminLink}
@@ -1793,6 +1967,33 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       </span>
                     ))}
                   </div>
+                </div>
+
+                {/* Global Christmas Dashboard Theme Switch (All Users) */}
+                <div className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-[#122130] border border-emerald-400/35">
+                  <div>
+                    <div className="font-bold text-emerald-300 flex items-center gap-1.5">
+                      <span className="material-symbols-outlined text-[16px]">ac_unit</span>
+                      <span>User Dashboard Christmas Theme (All Users)</span>
+                    </div>
+                    <div className="text-[10px] text-[#94a3b8] mt-0.5">
+                      {isChristmasThemeLive
+                        ? 'LIVE globally for all users (snowfall, festive cards & snowy borders). Toggle OFF anytime to revert instantly.'
+                        : 'OFF — All users see the standard SPIKE dashboard theme.'}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleChristmasTheme()}
+                    disabled={isTogglingChristmasTheme}
+                    className={`shrink-0 px-3.5 py-1.5 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer disabled:opacity-60 border ${
+                      isChristmasThemeLive
+                        ? 'bg-emerald-500 text-[#04140e] border-emerald-300 hover:bg-emerald-400'
+                        : 'bg-[#1c2b3b] text-slate-300 border-slate-600 hover:text-white'
+                    }`}
+                  >
+                    {isTogglingChristmasTheme ? 'Saving...' : isChristmasThemeLive ? 'ON (Turn Off)' : 'OFF (Turn On)'}
+                  </button>
                 </div>
 
                 {/* Emergency Maintenance Mode */}
@@ -3837,6 +4038,32 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   }
                   className="w-full bg-[#122130] border border-[#1c2b3b] rounded-xl px-4 py-2.5 text-white focus:outline-none focus:border-[#00F0FF]"
                 />
+              </div>
+
+              <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-[#122130] border border-emerald-400/35">
+                <div>
+                  <div className="font-bold text-emerald-300 flex items-center gap-1.5">
+                    <span className="material-symbols-outlined text-[16px]">ac_unit</span>
+                    <span>Christmas Dashboard Theme (All Users)</span>
+                  </div>
+                  <div className="text-[10px] text-[#94a3b8]">
+                    {isChristmasThemeLive
+                      ? 'Active globally for all users. Turn OFF here to revert instantly to standard theme.'
+                      : 'Inactive — Standard SPIKE theme is live for all users.'}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleToggleChristmasTheme()}
+                  disabled={isTogglingChristmasTheme}
+                  className={`shrink-0 px-3.5 py-1.5 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer disabled:opacity-60 border ${
+                    isChristmasThemeLive
+                      ? 'bg-emerald-500 text-[#04140e] border-emerald-300 hover:bg-emerald-400'
+                      : 'bg-[#1c2b3b] text-slate-300 border-slate-600 hover:text-white'
+                  }`}
+                >
+                  {isTogglingChristmasTheme ? 'Saving...' : isChristmasThemeLive ? 'ON' : 'OFF'}
+                </button>
               </div>
 
               <div className="flex items-center justify-between p-3 rounded-xl bg-[#122130] border border-[#1c2b3b]">
