@@ -172,6 +172,11 @@ export interface ReferralStatsData {
   activeDownlinePartners?: number;
   activeTotalPartners?: number;
   totalCommissions: number;
+  referralBonusTotal?: number;
+  todayReferralBonus?: number;
+  todayMilestoneBonus?: number;
+  todayEarning?: number;
+  unlockedReferralLevels?: number;
   milestoneRewardsClaimed?: number;
   levelCounts?: Record<number, number>;
   activeLevelCounts?: Record<number, number>;

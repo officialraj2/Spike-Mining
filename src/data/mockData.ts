@@ -133,7 +133,7 @@ export const INITIAL_REWARDS: RewardTransaction[] = [
 export const REFERRAL_TIERS: ReferralTier[] = [];
 
 export const TEAM_MILESTONE_TIERS: TeamMilestoneTier[] = [
-  { id: 'm-1', level: 1, partnersRequired: 10, rewardUsd: 30, label: 'Level 1: 10 Direct Partners', rewardFormatted: '$30' },
+  { id: 'm-1', level: 1, partnersRequired: 10, rewardUsd: 20, label: 'Level 1: 10 Direct Partners', rewardFormatted: '$20' },
   { id: 'm-2', level: 2, partnersRequired: 100, rewardUsd: 200, label: 'Level 2: 100 Team Partners (Directs Team)', rewardFormatted: '$200' },
   { id: 'm-3', level: 3, partnersRequired: 1000, rewardUsd: 2000, label: 'Level 3: 1,000 Team Partners (L3 Downline)', rewardFormatted: '$2,000' },
   { id: 'm-4', level: 4, partnersRequired: 5000, rewardUsd: 3000, label: 'Level 4: 5,000 Team Partners (L4 Downline)', rewardFormatted: '$3,000' },

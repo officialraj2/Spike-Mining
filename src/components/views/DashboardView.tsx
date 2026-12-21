@@ -60,6 +60,7 @@ interface DashboardViewProps {
   onClaimReferralBonus?: (amount: number) => void;
   onNavigateToReferrals?: () => void;
   isRootWallet?: boolean;
+  isMasterWalletView?: boolean;
   christmasThemeEnabled?: boolean;
 }
 
@@ -85,6 +86,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onClaimReferralBonus,
   onNavigateToReferrals,
   isRootWallet = false,
+  isMasterWalletView = false,
   christmasThemeEnabled = false,
 }) => {
   const mutedText = christmasThemeEnabled ? 'text-white' : 'text-slate-400';
@@ -906,6 +908,98 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
 
 
+      {/* All Users: Referral Bonus & Today's Earning */}
+      {(() => {
+        const refBonusTotal = Number(referralStats?.referralBonusTotal ?? 0);
+        const unlockedLevels = Number(
+          referralStats?.unlockedReferralLevels ?? Math.min(8, referralStats?.directPartners ?? 0)
+        );
+        const todayRef = Number(referralStats?.todayReferralBonus ?? 0);
+        const todayMilestone = Number(referralStats?.todayMilestoneBonus ?? 0);
+        const todayTotal = Number(
+          referralStats?.todayEarning ?? +(todayRef + todayMilestone).toFixed(2)
+        );
+        return (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
+            {/* Box 1: Referral Bonus */}
+            <div
+              className={`bg-gradient-to-b from-[#1a2234] via-[#101c2d] to-[#081322] rounded-2xl p-5 md:p-6 flex flex-col justify-between relative overflow-hidden group hover:scale-[1.015] transition-all duration-300 ${
+                christmasThemeEnabled
+                  ? `border-2 ${CHRISTMAS_SNOW_CARD_CLASS}`
+                  : 'border border-emerald-400/40 shadow-[0_0_24px_rgba(52,211,153,0.14)]'
+              }`}
+            >
+              <ChristmasCardBackdrop enabled={christmasThemeEnabled} index={6} objectPosition="object-[50%_38%]" />
+              {!christmasThemeEnabled && (
+                <>
+                  <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-emerald-400 to-transparent opacity-80 pointer-events-none" />
+                  <div className="absolute -right-6 -bottom-6 w-28 h-28 bg-emerald-400/15 rounded-full blur-2xl group-hover:bg-emerald-400/25 transition-all pointer-events-none" />
+                </>
+              )}
+              <div className="flex items-center justify-between mb-4 relative z-10">
+                <span className={`${mutedText} font-body text-xs font-semibold uppercase tracking-wider`}>
+                  Referral Bonus
+                </span>
+                <div className="w-10 h-10 rounded-xl bg-emerald-400/10 border border-emerald-400/35 flex items-center justify-center text-emerald-400 shadow-[0_0_12px_rgba(52,211,153,0.22)] shrink-0">
+                  <span className="material-symbols-outlined text-[22px]" style={{ fontVariationSettings: "'FILL' 1" }}>
+                    group_add
+                  </span>
+                </div>
+              </div>
+              <div className="relative z-10">
+                <div className="text-3xl lg:text-[38px] leading-tight font-extrabold font-headline text-white mb-1 tabular-nums tracking-tight flex items-baseline gap-2">
+                  <span>${refBonusTotal.toFixed(2)}</span>
+                  <span className="text-lg lg:text-xl text-emerald-400 font-semibold tracking-normal">USDT</span>
+                </div>
+                <div className={`flex flex-wrap items-center justify-between gap-2 text-xs ${mutedText} font-body pt-2 border-t ${christmasThemeEnabled ? 'border-white/25' : 'border-[#1c2b3b]/80'}`}>
+                  <span>8-Level Bonus</span>
+                  <span aria-hidden="true">·</span>
+                  <span className="tabular-nums font-medium">{unlockedLevels} / 8 levels unlocked</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Box 2: Today's Earning (Display-Only: Today's Referral Bonus + Today's Milestone Bonus) */}
+            <div
+              className={`bg-gradient-to-b from-[#231d32] via-[#121c2d] to-[#081322] rounded-2xl p-5 md:p-6 flex flex-col justify-between relative overflow-hidden group hover:scale-[1.015] transition-all duration-300 ${
+                christmasThemeEnabled
+                  ? `border-2 ${CHRISTMAS_SNOW_CARD_CLASS}`
+                  : 'border border-[#D4AF37]/40 animate-box-glow-gold'
+              }`}
+            >
+              <ChristmasCardBackdrop enabled={christmasThemeEnabled} index={7} objectPosition="object-[50%_58%]" />
+              {!christmasThemeEnabled && (
+                <>
+                  <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#D4AF37] to-transparent opacity-80 pointer-events-none" />
+                  <div className="absolute -right-6 -bottom-6 w-28 h-28 bg-[#D4AF37]/15 rounded-full blur-2xl group-hover:bg-[#D4AF37]/25 transition-all pointer-events-none" />
+                </>
+              )}
+              <div className="flex items-center justify-between mb-4 relative z-10">
+                <span className={`${mutedText} font-body text-xs font-semibold uppercase tracking-wider`}>
+                  Today&apos;s Earning
+                </span>
+                <div className="w-10 h-10 rounded-xl bg-[#D4AF37]/10 border border-[#D4AF37]/35 flex items-center justify-center text-[#D4AF37] shadow-[0_0_12px_rgba(212,175,55,0.22)] shrink-0">
+                  <span className="material-symbols-outlined text-[22px]" style={{ fontVariationSettings: "'FILL' 1" }}>
+                    payments
+                  </span>
+                </div>
+              </div>
+              <div className="relative z-10">
+                <div className="text-3xl lg:text-[38px] leading-tight font-extrabold font-headline text-white mb-1 tabular-nums tracking-tight flex items-baseline gap-2">
+                  <span>${todayTotal.toFixed(2)}</span>
+                  <span className="text-lg lg:text-xl text-[#D4AF37] font-semibold tracking-normal">USDT</span>
+                </div>
+                <div className={`flex flex-wrap items-center justify-between gap-2 text-xs ${mutedText} font-body pt-2 border-t ${christmasThemeEnabled ? 'border-white/25' : 'border-[#1c2b3b]/80'} tabular-nums`}>
+                  <span>Referral ${todayRef.toFixed(2)}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>Milestone ${todayMilestone.toFixed(2)}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
       {/* Main Section: Live Performance Chart (2 cols) & Pool Metrics (1 col) */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Chart Container (2 Cols) */}
@@ -916,7 +1010,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               : 'shadow-md border border-blue-500/30 animate-box-glow-blue'
           }`}
         >
-          <ChristmasCardBackdrop enabled={christmasThemeEnabled} index={6} objectPosition="object-[50%_38%]" />
+          <ChristmasCardBackdrop enabled={christmasThemeEnabled} index={8} objectPosition="object-[50%_38%]" />
           {/* Header Bar */}
           <div className="relative z-10 flex items-center justify-between gap-3 mb-4 pb-3 border-b border-[#1c2b3b]/80">
             <h2 className="text-lg md:text-xl font-bold font-headline text-white tracking-tight flex items-center gap-2">
@@ -1087,7 +1181,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               : 'shadow-md border border-purple-500/30 animate-box-glow-purple'
           }`}
         >
-          <ChristmasCardBackdrop enabled={christmasThemeEnabled} index={7} objectPosition="object-[50%_58%]" />
+          <ChristmasCardBackdrop enabled={christmasThemeEnabled} index={9} objectPosition="object-[50%_58%]" />
           <div className="relative z-10">
             <h2 className="text-lg md:text-xl font-bold font-headline text-white mb-1 tracking-tight">
               Pool Metrics

@@ -19,7 +19,23 @@ export interface DbUser {
   customHashrateReason?: string;
   balanceSpk?: number;
   miningCycleStartTime?: number;
+  referralPoolDistributed?: boolean;
 }
+
+export const PACKAGE_TOTAL_USDT = 20.0;
+export const MINING_ACTIVATION_PORTION_USDT = 10.0;
+export const REFERRAL_POOL_PORTION_USDT = 10.0;
+export const REFERRAL_LEVEL_PAYOUTS_USDT: Record<number, number> = {
+  1: 5.0,
+  2: 2.0,
+  3: 1.0,
+  4: 0.5,
+  5: 0.5,
+  6: 0.25,
+  7: 0.25,
+  8: 0.5,
+};
+export const MAX_REFERRAL_PAYOUT_LEVEL = 8;
 
 export interface DbMiningNode {
   id: string;
@@ -253,7 +269,7 @@ const INITIAL_DATA: DatabaseSchema = {
     baseHashrateTh: 1.25,
     miningCycleHours: 24,
     dailyRewardSpk: 35.0,
-    minDepositUsdt: 10.0,
+    minDepositUsdt: 20.0,
     pancakeRouterAddress: '0x13f4EA83D0bd40E75C8222255bc855a974568Dd4',
     pancakePairAddress: '0xdB75fAB72e56492CFE870344D115C57047992F3c',
     testnetFastCycleEnabled: false,
@@ -374,8 +390,8 @@ class PersistentDatabase {
           if (!loadedSettings.pancakePairAddress) {
             loadedSettings.pancakePairAddress = '0xdB75fAB72e56492CFE870344D115C57047992F3c';
           }
-          if (typeof loadedSettings.minDepositUsdt !== 'number' || loadedSettings.minDepositUsdt < 10) {
-            loadedSettings.minDepositUsdt = 10.0;
+          if (typeof loadedSettings.minDepositUsdt !== 'number' || loadedSettings.minDepositUsdt < 20) {
+            loadedSettings.minDepositUsdt = 20.0;
           }
           if (typeof loadedSettings.treasuryBalanceUsdt !== 'number') {
             loadedSettings.treasuryBalanceUsdt = 0.0;
@@ -1336,6 +1352,11 @@ class PersistentDatabase {
         downlinePartners: 0,
         totalPartners: 0,
         totalCommissions: 0,
+        referralBonusTotal: 0,
+        todayReferralBonus: 0,
+        todayMilestoneBonus: 0,
+        todayEarning: 0,
+        unlockedReferralLevels: 0,
         referrals: [],
         referredBy: null,
         referralCode: 'SPK-71C8A9',
@@ -1452,14 +1473,34 @@ class PersistentDatabase {
       return timeB - timeA; // Newest joining at the top (datewise descending)
     });
 
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const isTodayTx = (t: DbTransaction): boolean =>
+      String(t.timestamp || '').slice(0, 10) === todayIso;
+
     // Calculate milestone rewards recorded in transactions for this user (strictly earned rewards, excluding payouts/withdrawals)
-    const milestoneRewards = this.data.transactions
-      .filter((t) => {
-        if (!t.userAddress || t.userAddress.toLowerCase() !== norm) return false;
-        if (t.type === 'payout' || t.type === 'activation' || (t.amount || 0) <= 0) return false;
-        return t.type === 'milestone_reward' || (t.type === 'claim' && t.details && t.details.includes('Milestone'));
-      })
+    const milestoneTxList = this.data.transactions.filter((t) => {
+      if (!t.userAddress || t.userAddress.toLowerCase() !== norm) return false;
+      if (t.type === 'payout' || t.type === 'activation' || (t.amount || 0) <= 0) return false;
+      return t.type === 'milestone_reward' || (t.type === 'claim' && t.details && t.details.includes('Milestone'));
+    });
+    const milestoneRewards = milestoneTxList.reduce((sum, t) => sum + (t.amount || 0), 0);
+    const todayMilestoneBonus = milestoneTxList
+      .filter(isTodayTx)
       .reduce((sum, t) => sum + (t.amount || 0), 0);
+
+    // Calculate 8-level referral bonuses from confirmed referral_bonus transactions
+    const referralBonusTxList = this.data.transactions.filter((t) => {
+      if (!t.userAddress || t.userAddress.toLowerCase() !== norm) return false;
+      if (t.type !== 'referral_bonus' || (t.amount || 0) <= 0) return false;
+      return t.status !== 'Rejected';
+    });
+    const referralBonusFromTx = referralBonusTxList.reduce((sum, t) => sum + (t.amount || 0), 0);
+    const todayReferralBonus = referralBonusTxList
+      .filter(isTodayTx)
+      .reduce((sum, t) => sum + (t.amount || 0), 0);
+
+    const referralBonusTotal = +Math.max(totalCommissions, referralBonusFromTx).toFixed(2);
+    const todayEarning = +(todayReferralBonus + todayMilestoneBonus).toFixed(2);
 
     const withdrawals = this.getWithdrawalRequests(norm);
     const pendingWithdrawalsAmount = withdrawals
@@ -1469,13 +1510,15 @@ class PersistentDatabase {
       .filter((w) => w.status === 'approved')
       .reduce((sum, w) => sum + w.amount, 0);
 
-    const effectiveEarned = +(totalCommissions + milestoneRewards).toFixed(2);
+    const directPartnersCount = Math.max(teamStats.directCount, allDirects.length);
+    const unlockedReferralLevels = Math.min(MAX_REFERRAL_PAYOUT_LEVEL, directPartnersCount);
+    const effectiveEarned = +(referralBonusTotal + milestoneRewards).toFixed(2);
     const availableWithdrawableBalance = Math.max(0, +(effectiveEarned - pendingWithdrawalsAmount - approvedWithdrawalsAmount).toFixed(2));
     const code = resolvedUser?.referralCode || `SPK-${norm.slice(2, 8).toUpperCase()}`;
 
     return {
       address: targetAddress,
-      directPartners: Math.max(teamStats.directCount, allDirects.length),
+      directPartners: directPartnersCount,
       downlinePartners: teamStats.downlineCount,
       totalPartners: Math.max(teamStats.totalTeamCount, allDirects.length + teamStats.downlineCount),
       activeDirectPartners: teamStats.activeDirectCount,
@@ -1484,6 +1527,11 @@ class PersistentDatabase {
       levelCounts: teamStats.levelCounts,
       activeLevelCounts: teamStats.activeLevelCounts,
       totalCommissions: effectiveEarned,
+      referralBonusTotal,
+      todayReferralBonus: +todayReferralBonus.toFixed(2),
+      todayMilestoneBonus: +todayMilestoneBonus.toFixed(2),
+      todayEarning,
+      unlockedReferralLevels,
       milestoneRewardsClaimed: +milestoneRewards.toFixed(2),
       withdrawals,
       pendingWithdrawalsAmount: +pendingWithdrawalsAmount.toFixed(2),
@@ -1494,6 +1542,216 @@ class PersistentDatabase {
       referredBy: resolvedUser?.referredBy || null,
       referralCode: code,
       hashrateInfo,
+    };
+  }
+
+  /**
+   * Distributes the $10 USDT referral pool across up to 8 upline levels
+   * using the 1:1 direct-referral unlock rule (Level L requires >= L direct referrals).
+   * Any locked or missing upline bonus is routed straight to the Protocol Treasury Pool.
+   */
+  public distributeEightLevelReferralPool(
+    activatorAddress: string,
+    txHash?: string,
+    options?: { allowRepeat?: boolean }
+  ): {
+    success: boolean;
+    alreadyDistributed?: boolean;
+    poolAmount: number;
+    distributedTotal: number;
+    treasuryRemainder: number;
+    treasuryBalanceUsdt: number;
+    payouts: Array<{
+      level: number;
+      recipientAddress: string | null;
+      amount: number;
+      status: 'paid' | 'locked_to_treasury' | 'no_upline_to_treasury';
+      directCount: number;
+      transaction?: DbTransaction;
+    }>;
+    updatedUsers: DbUser[];
+    error?: string;
+  } {
+    if (!activatorAddress || typeof activatorAddress !== 'string') {
+      return {
+        success: false,
+        poolAmount: REFERRAL_POOL_PORTION_USDT,
+        distributedTotal: 0,
+        treasuryRemainder: 0,
+        treasuryBalanceUsdt: this.data.settings.treasuryBalanceUsdt || 0,
+        payouts: [],
+        updatedUsers: [],
+        error: 'Activator wallet address is required',
+      };
+    }
+
+    const normActivator = activatorAddress.toLowerCase().trim();
+    const activatorUser = this.upsertUser({ address: normActivator });
+
+    if (activatorUser.referralPoolDistributed && !options?.allowRepeat) {
+      return {
+        success: true,
+        alreadyDistributed: true,
+        poolAmount: REFERRAL_POOL_PORTION_USDT,
+        distributedTotal: 0,
+        treasuryRemainder: 0,
+        treasuryBalanceUsdt: this.data.settings.treasuryBalanceUsdt || 0,
+        payouts: [],
+        updatedUsers: [],
+      };
+    }
+
+    const cleanTxHash = txHash || `0x${Array.from({ length: 64 }, () => Math.floor(Math.random() * 16).toString(16)).join('')}`;
+    const visited = new Set<string>([normActivator]);
+    const updatedUsersMap = new Map<string, DbUser>();
+    const payouts: Array<{
+      level: number;
+      recipientAddress: string | null;
+      amount: number;
+      status: 'paid' | 'locked_to_treasury' | 'no_upline_to_treasury';
+      directCount: number;
+      transaction?: DbTransaction;
+    }> = [];
+
+    let distributedTotal = 0;
+    let treasuryRemainder = 0;
+    let currentRefInput: string | null = activatorUser.referredBy || null;
+
+    // Fallback: look up referral edge if referredBy is not set on user doc
+    if (!currentRefInput) {
+      const edge = this.data.referrals.find(
+        (r) => String(r.refereeAddress || '').toLowerCase().trim() === normActivator
+      );
+      if (edge?.referrerAddress) currentRefInput = edge.referrerAddress;
+    }
+
+    for (let lvl = 1; lvl <= MAX_REFERRAL_PAYOUT_LEVEL; lvl++) {
+      const levelAmount = REFERRAL_LEVEL_PAYOUTS_USDT[lvl] || 0;
+      if (levelAmount <= 0) continue;
+
+      if (!currentRefInput) {
+        treasuryRemainder = +(treasuryRemainder + levelAmount).toFixed(2);
+        payouts.push({
+          level: lvl,
+          recipientAddress: null,
+          amount: levelAmount,
+          status: 'no_upline_to_treasury',
+          directCount: 0,
+        });
+        continue;
+      }
+
+      const upline = this.findUserByReferralCodeOrAddress(currentRefInput);
+      const uplineAddr = upline?.address?.toLowerCase().trim();
+
+      if (!upline || !uplineAddr || visited.has(uplineAddr)) {
+        treasuryRemainder = +(treasuryRemainder + levelAmount).toFixed(2);
+        payouts.push({
+          level: lvl,
+          recipientAddress: null,
+          amount: levelAmount,
+          status: 'no_upline_to_treasury',
+          directCount: 0,
+        });
+        currentRefInput = null;
+        continue;
+      }
+
+      visited.add(uplineAddr);
+      const uplineDirects = this.getUserTeamStats(uplineAddr).directCount;
+      // Ensure Level 1 sponsor counts this activator as a direct if already bonded
+      const effectiveDirects = lvl === 1 ? Math.max(uplineDirects, 1) : uplineDirects;
+
+      if (effectiveDirects >= lvl) {
+        upline.balanceUsdt = +((Number(upline.balanceUsdt) || 0) + levelAmount).toFixed(2);
+        upline.lastActive = new Date().toISOString();
+        updatedUsersMap.set(uplineAddr, upline);
+
+        const bonusTx = this.createTransaction({
+          userAddress: uplineAddr,
+          txHash: `${cleanTxHash.slice(0, 58)}-L${lvl}`,
+          type: 'referral_bonus',
+          amount: levelAmount,
+          currency: 'USDT',
+          status: 'Confirmed',
+          details: `Level ${lvl} Referral Bonus (+$${levelAmount.toFixed(2)} USDT) from ${normActivator} (${effectiveDirects} directs unlocked L1-L${Math.min(MAX_REFERRAL_PAYOUT_LEVEL, effectiveDirects)})`,
+          blockNumber: 42950000 + Math.floor(Math.random() * 25000),
+        });
+
+        // Update matching direct referral edge commission for Level 1
+        if (lvl === 1) {
+          const directEdge = this.data.referrals.find(
+            (r) =>
+              String(r.referrerAddress || '').toLowerCase().trim() === uplineAddr &&
+              String(r.refereeAddress || '').toLowerCase().trim() === normActivator
+          );
+          if (directEdge) {
+            directEdge.commissionUsdt = +((Number(directEdge.commissionUsdt) || 0) + levelAmount).toFixed(2);
+          }
+        }
+
+        distributedTotal = +(distributedTotal + levelAmount).toFixed(2);
+        payouts.push({
+          level: lvl,
+          recipientAddress: uplineAddr,
+          amount: levelAmount,
+          status: 'paid',
+          directCount: effectiveDirects,
+          transaction: bonusTx,
+        });
+      } else {
+        treasuryRemainder = +(treasuryRemainder + levelAmount).toFixed(2);
+        payouts.push({
+          level: lvl,
+          recipientAddress: uplineAddr,
+          amount: levelAmount,
+          status: 'locked_to_treasury',
+          directCount: effectiveDirects,
+        });
+      }
+
+      // Move up to the next upline for lvl + 1
+      let nextRef: string | null = upline.referredBy || null;
+      if (!nextRef) {
+        const upEdge = this.data.referrals.find(
+          (r) => String(r.refereeAddress || '').toLowerCase().trim() === uplineAddr
+        );
+        if (upEdge?.referrerAddress) nextRef = upEdge.referrerAddress;
+      }
+      currentRefInput = nextRef;
+    }
+
+    // Route any locked or missing upline bonus directly into the Protocol Treasury Pool
+    if (treasuryRemainder > 0) {
+      const currentTreasury =
+        typeof this.data.settings.treasuryBalanceUsdt === 'number'
+          ? this.data.settings.treasuryBalanceUsdt
+          : 0;
+      this.data.settings.treasuryBalanceUsdt = +(currentTreasury + treasuryRemainder).toFixed(2);
+      this.data.settings.updatedAt = new Date().toISOString();
+    }
+
+    if (!options?.allowRepeat) {
+      activatorUser.referralPoolDistributed = true;
+      updatedUsersMap.set(normActivator, activatorUser);
+    }
+
+    this.logAudit(
+      normActivator,
+      'REFERRAL_POOL_DISTRIBUTED',
+      cleanTxHash,
+      `8-Level $10 Pool: Paid $${distributedTotal.toFixed(2)} USDT to unlocked uplines · $${treasuryRemainder.toFixed(2)} USDT routed to Treasury Pool.`
+    );
+    this.save();
+
+    return {
+      success: true,
+      poolAmount: REFERRAL_POOL_PORTION_USDT,
+      distributedTotal,
+      treasuryRemainder,
+      treasuryBalanceUsdt: this.data.settings.treasuryBalanceUsdt,
+      payouts,
+      updatedUsers: Array.from(updatedUsersMap.values()),
     };
   }
 
@@ -1831,7 +2089,7 @@ class PersistentDatabase {
       this.data.withdrawalRequests = [];
     }
     const cleanUser = req.userAddress.trim();
-    const cleanDest = (req.destinationAddress || req.userAddress).trim();
+    const cleanDest = cleanUser;
     const amount = Number(req.amount);
 
     if (isNaN(amount) || amount <= 0) {
@@ -2049,7 +2307,7 @@ class PersistentDatabase {
         baseHashrateTh: 1.25,
         miningCycleHours: 24,
         dailyRewardSpk: 35.0,
-        minDepositUsdt: 10.0,
+        minDepositUsdt: 20.0,
         pancakeRouterAddress: '0x13f4EA83D0bd40E75C8222255bc855a974568Dd4',
         pancakePairAddress: '0xdB75fAB72e56492CFE870344D115C57047992F3c',
         testnetFastCycleEnabled: false,
@@ -2850,9 +3108,9 @@ class PersistentDatabase {
       nodeCostsTotal,
       totalDepositedUsers: allContributingWallets.size,
       totalActiveRigs: (this.data.nodes || []).length,
-      depositRequiredUsdt: 10.0,
+      depositRequiredUsdt: 20.0,
       miningCostUsdt: 10.0,
-      totalProjectCostUsdt: 10.0,
+      totalProjectCostUsdt: 20.0,
       network: 'BNB Smart Chain (BEP-20)',
       contractAddress: this.data.settings.bscContractAddress,
       lastUpdated: new Date().toISOString(),
@@ -2902,9 +3160,12 @@ class PersistentDatabase {
     const user = this.upsertUser({ address: norm });
     const officialWallet = this.data.settings.treasuryWalletAddress || '0xD833e2f6fC850cFe3B39F49e34F9231f0AB2b6bF';
     
-    // Accumulate in Global Treasury
+    const isTwentyDollarPackage = Number(amount) >= PACKAGE_TOTAL_USDT;
+    const miningPortion = isTwentyDollarPackage ? MINING_ACTIVATION_PORTION_USDT : amount;
+
+    // Accumulate mining portion in Global Treasury (referral remainder is added inside distributeEightLevelReferralPool)
     const currentTreasury = typeof this.data.settings.treasuryBalanceUsdt === 'number' ? this.data.settings.treasuryBalanceUsdt : 0.0;
-    this.data.settings.treasuryBalanceUsdt = +( currentTreasury + amount ).toFixed(2);
+    this.data.settings.treasuryBalanceUsdt = +(currentTreasury + miningPortion).toFixed(2);
     
     // Funds are deposited directly from user's external Web3 wallet into Treasury
     user.hasDepositedTreasury = true;
@@ -2914,7 +3175,7 @@ class PersistentDatabase {
     }
     user.lastActive = new Date().toISOString();
 
-    // Automatically provision and activate Mining Node upon $5 deposit
+    // Automatically provision and activate Mining Node upon deposit
     const userNodes = this.data.nodes.filter((n) => String(n?.userAddress || '').toLowerCase() === norm);
     let activeNode = userNodes.find((n) => n.status === 'mining');
     if (!activeNode) {
@@ -2936,7 +3197,7 @@ class PersistentDatabase {
           `Connected to BSC stratum pool: ${this.data.settings.stratumPoolUrl}`,
           `24-Hour Mining Cycle Active · Automated Nodescan Buyback Enabled`,
         ],
-        costUsdt: amount,
+        costUsdt: miningPortion,
         deployedAt: new Date().toISOString(),
       };
       this.data.nodes.unshift(activeNode);
@@ -2951,7 +3212,9 @@ class PersistentDatabase {
       amount,
       currency: 'USDT',
       status: 'Confirmed',
-      details: `Protocol Entry Fee ($${amount.toFixed(2)} USDT) deposited into Official Protocol Treasury (${officialWallet}). Remaining: $${user.balanceUsdt.toFixed(2)} USDT.`,
+      details: isTwentyDollarPackage
+        ? `Protocol Entry Fee ($${amount.toFixed(2)} USDT): $${miningPortion.toFixed(2)} Mining Activation + $${REFERRAL_POOL_PORTION_USDT.toFixed(2)} 8-Level Referral Pool (${officialWallet}).`
+        : `Protocol Entry Fee ($${amount.toFixed(2)} USDT) deposited into Official Protocol Treasury (${officialWallet}). Remaining: $${user.balanceUsdt.toFixed(2)} USDT.`,
       blockNumber: 42950000 + Math.floor(Math.random() * 25000),
     });
 
@@ -2965,13 +3228,17 @@ class PersistentDatabase {
       hashrateVh: activeNode.hashrate,
       tierName: 'Falcon Titan Apex',
       status: 'active',
-      treasuryContributionUsdt: amount,
+      treasuryContributionUsdt: miningPortion,
       pancakeSwapRoute: 'Nodescan V3 Pool 0xdB75...2F3c',
       lastSyncTime: Date.now(),
       nodeName: activeNode.name,
     });
 
-    this.logAudit(norm, 'TREASURY_DEPOSIT', officialWallet, `Deposited $${amount} USDT to Treasury. Remaining balance: $${user.balanceUsdt}`);
+    const distribution = isTwentyDollarPackage
+      ? this.distributeEightLevelReferralPool(norm, cleanHash)
+      : undefined;
+
+    this.logAudit(norm, 'TREASURY_DEPOSIT', officialWallet, `Deposited $${amount} USDT (Mining: $${miningPortion}${distribution ? `, RefPaid: $${distribution.distributedTotal}, RefToTreasury: $${distribution.treasuryRemainder}` : ''}). Remaining balance: $${user.balanceUsdt}`);
     this.save();
 
     return {
@@ -2981,7 +3248,8 @@ class PersistentDatabase {
       txHash: cleanHash,
       user,
       node: activeNode,
-    };
+      referralDistribution: distribution,
+    } as any;
   }
 
   public executeMiningActivation(

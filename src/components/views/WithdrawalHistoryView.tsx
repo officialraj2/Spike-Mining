@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { getUserWithdrawals } from '../../services/firestoreWithdrawals';
+import { getUserWithdrawals, submitWithdrawalRequest } from '../../services/firestoreWithdrawals';
+import { ReferralStatsData } from '../../types';
 
 interface WithdrawalRecord {
   id: string;
@@ -17,12 +18,18 @@ interface WithdrawalRecord {
 
 interface WithdrawalHistoryViewProps {
   walletAddress: string;
+  referralStats?: ReferralStatsData | null;
+  isMasterWalletView?: boolean;
+  readOnly?: boolean;
   onNavigateToReferrals: () => void;
   onCopyText?: (text: string) => void;
 }
 
 export const WithdrawalHistoryView: React.FC<WithdrawalHistoryViewProps> = ({
   walletAddress,
+  referralStats,
+  isMasterWalletView = false,
+  readOnly = false,
   onNavigateToReferrals,
   onCopyText,
 }) => {
@@ -37,6 +44,14 @@ export const WithdrawalHistoryView: React.FC<WithdrawalHistoryViewProps> = ({
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [filter, setFilter] = useState<'all' | 'approved' | 'pending' | 'rejected'>('all');
   const [searchTerm, setSearchTerm] = useState<string>('');
+
+  // Referral Bonus Withdrawal Form State
+  const [withdrawAmount, setWithdrawAmount] = useState<string>('');
+  const [isSubmittingWithdraw, setIsSubmittingWithdraw] = useState<boolean>(false);
+  const [withdrawFeedback, setWithdrawFeedback] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
 
   const fetchWithdrawals = useCallback(async () => {
     if (!walletAddress) {
@@ -85,6 +100,88 @@ export const WithdrawalHistoryView: React.FC<WithdrawalHistoryViewProps> = ({
 
   const totalRequestsCount = withdrawals.length;
 
+  // Referral Bonus Available Balance Calculation
+  const referralBonusEarned = Number(referralStats?.referralBonusTotal ?? 0);
+  const referralBonusUsed = withdrawals
+    .filter(
+      (w) =>
+        w.source === 'referral_bonus' &&
+        (w.status === 'pending' || w.status === 'approved')
+    )
+    .reduce((sum, w) => sum + (Number(w.amount) || 0), 0);
+  const availableReferralBonus = Math.max(
+    0,
+    +(referralBonusEarned - referralBonusUsed).toFixed(2)
+  );
+  const unlockedLevels = Number(
+    referralStats?.unlockedReferralLevels ?? Math.min(8, referralStats?.directPartners ?? 0)
+  );
+
+  const handleWithdrawReferralBonus = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (readOnly || isSubmittingWithdraw) return;
+    setWithdrawFeedback(null);
+
+    if (!walletAddress) {
+      setWithdrawFeedback({ type: 'error', message: 'Please connect your wallet first.' });
+      return;
+    }
+
+    const parsedAmount = Number(withdrawAmount);
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+      setWithdrawFeedback({ type: 'error', message: 'Enter a valid withdrawal amount in USDT.' });
+      return;
+    }
+    if (parsedAmount > availableReferralBonus) {
+      setWithdrawFeedback({
+        type: 'error',
+        message: `Insufficient referral bonus balance. Available: $${availableReferralBonus.toFixed(2)} USDT.`,
+      });
+      return;
+    }
+
+    const cleanDest = walletAddress.trim();
+    if (!/^0x[a-fA-F0-9]{40}$/.test(cleanDest)) {
+      setWithdrawFeedback({
+        type: 'error',
+        message: 'Connected wallet address is invalid. Please reconnect your BEP-20 wallet.',
+      });
+      return;
+    }
+
+    setIsSubmittingWithdraw(true);
+    try {
+      const result = await submitWithdrawalRequest({
+        userAddress: cleanDest,
+        destinationAddress: cleanDest,
+        amount: +parsedAmount.toFixed(2),
+        source: 'referral_bonus',
+        milestoneLabel: '8-Level Referral Bonus Withdrawal',
+      });
+
+      if (result.success) {
+        setWithdrawFeedback({
+          type: 'success',
+          message: `Withdrawal request for $${parsedAmount.toFixed(2)} USDT submitted! Track status below.`,
+        });
+        setWithdrawAmount('');
+        await fetchWithdrawals();
+      } else {
+        setWithdrawFeedback({
+          type: 'error',
+          message: result.error || 'Failed to submit withdrawal request.',
+        });
+      }
+    } catch (err: any) {
+      setWithdrawFeedback({
+        type: 'error',
+        message: err?.message || 'Unable to process withdrawal request.',
+      });
+    } finally {
+      setIsSubmittingWithdraw(false);
+    }
+  };
+
   const filteredRecords = withdrawals.filter((item) => {
     if (filter !== 'all' && item.status !== filter) return false;
     if (searchTerm.trim()) {
@@ -106,22 +203,18 @@ export const WithdrawalHistoryView: React.FC<WithdrawalHistoryViewProps> = ({
         <div className="absolute -bottom-24 -right-24 w-64 h-64 bg-[#00F0FF]/15 rounded-full blur-[80px] pointer-events-none" />
 
         <div className="relative z-10 space-y-2">
-          <div className="flex items-center gap-2.5">
-            <span className="px-3 py-1 rounded-full text-xs font-headline font-extrabold bg-[#D4AF37]/20 text-[#D4AF37] border border-[#D4AF37]/40 flex items-center gap-1.5 shadow-sm">
-              <span className="material-symbols-outlined text-[16px]">receipt_long</span>
-              REFERRAL MILESTONE PAYOUTS
-            </span>
-            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-mono text-emerald-400 bg-emerald-500/15 border border-emerald-500/30">
-              BEP-20 USDT
-            </span>
+          <div className="flex items-center gap-2.5 text-xs text-slate-300 font-body">
+            <span>Referral Bonus &amp; Milestone Payouts</span>
+            <span aria-hidden="true">·</span>
+            <span className="font-mono text-emerald-400">BEP-20 USDT</span>
           </div>
 
           <h1 className="text-2xl sm:text-3xl md:text-4xl font-black font-headline text-white tracking-tight flex items-center gap-3">
-            <span>Withdrawal History</span>
+            <span>Withdrawal System</span>
           </h1>
 
           <p className="text-xs sm:text-sm text-slate-300 font-body max-w-2xl leading-relaxed">
-            Track all USDT payouts and team milestone rewards earned through the SPIKE Referral System. View verification status, approved amounts, and on-chain BSC transaction hashes.
+            Withdraw your 8-level referral bonus earnings and track all team milestone USDT payouts, verification statuses, and on-chain BSC transaction hashes.
           </p>
         </div>
 
@@ -131,7 +224,7 @@ export const WithdrawalHistoryView: React.FC<WithdrawalHistoryViewProps> = ({
             type="button"
             onClick={fetchWithdrawals}
             disabled={isLoading}
-            className="px-4 py-2.5 rounded-xl bg-[#122130] hover:bg-[#1c2b3b] text-[#00F0FF] border border-[#00F0FF]/40 text-xs font-headline font-bold flex items-center gap-2 transition-all cursor-pointer shadow-sm active:scale-95"
+            className="px-4 py-2.5 rounded-xl bg-[#122130] hover:bg-[#1c2b3b] text-[#00F0FF] border border-[#00F0FF]/40 text-xs font-headline font-bold flex items-center gap-2 transition-all cursor-pointer shadow-sm active:scale-95 whitespace-nowrap shrink-0"
             title="Refresh Withdrawal Records"
           >
             <span className={`material-symbols-outlined text-[18px] ${isLoading ? 'animate-spin' : ''}`}>
@@ -143,7 +236,7 @@ export const WithdrawalHistoryView: React.FC<WithdrawalHistoryViewProps> = ({
           <button
             type="button"
             onClick={onNavigateToReferrals}
-            className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#D4AF37] to-[#f59e0b] hover:from-[#ffe088] hover:to-[#D4AF37] text-[#0A0F1D] text-xs font-headline font-extrabold flex items-center gap-2 transition-all shadow-[0_0_18px_rgba(212,175,55,0.4)] cursor-pointer active:scale-95"
+            className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#D4AF37] to-[#f59e0b] hover:from-[#ffe088] hover:to-[#D4AF37] text-[#0A0F1D] text-xs font-headline font-extrabold flex items-center gap-2 transition-all shadow-[0_0_18px_rgba(212,175,55,0.4)] cursor-pointer active:scale-95 whitespace-nowrap shrink-0"
           >
             <span className="material-symbols-outlined text-[18px]">groups</span>
             <span>Referral Milestones</span>
@@ -161,7 +254,7 @@ export const WithdrawalHistoryView: React.FC<WithdrawalHistoryViewProps> = ({
               <span className="material-symbols-outlined text-[18px]">check_circle</span>
             </span>
           </div>
-          <div className="text-2xl font-black font-headline text-white tracking-tight">
+          <div className="text-2xl font-black font-headline text-white tracking-tight tabular-nums">
             ${totalWithdrawnApproved.toFixed(2)}{' '}
             <span className="text-xs font-mono text-emerald-400">USDT</span>
           </div>
@@ -178,7 +271,7 @@ export const WithdrawalHistoryView: React.FC<WithdrawalHistoryViewProps> = ({
               <span className="material-symbols-outlined text-[18px]">hourglass_top</span>
             </span>
           </div>
-          <div className="text-2xl font-black font-headline text-white tracking-tight">
+          <div className="text-2xl font-black font-headline text-white tracking-tight tabular-nums">
             ${pendingAmount.toFixed(2)}{' '}
             <span className="text-xs font-mono text-amber-400">USDT</span>
           </div>
@@ -195,11 +288,11 @@ export const WithdrawalHistoryView: React.FC<WithdrawalHistoryViewProps> = ({
               <span className="material-symbols-outlined text-[18px]">history</span>
             </span>
           </div>
-          <div className="text-2xl font-black font-headline text-white tracking-tight">
+          <div className="text-2xl font-black font-headline text-white tracking-tight tabular-nums">
             {totalRequestsCount} <span className="text-xs font-body text-slate-400">Requests</span>
           </div>
           <p className="text-[11px] text-slate-400 font-body mt-1">
-            Submitted team milestone withdrawal tickets
+            Submitted team milestone &amp; bonus tickets
           </p>
         </div>
 
@@ -229,6 +322,117 @@ export const WithdrawalHistoryView: React.FC<WithdrawalHistoryViewProps> = ({
             )}
           </div>
         </div>
+      </div>
+
+      {/* All Users: Referral Bonus Withdrawal Box (Destination strictly locked to connected wallet) */}
+      <div className="p-5 sm:p-6 rounded-2xl bg-gradient-to-r from-[#0e2033] via-[#0b1929] to-[#071422] border border-emerald-400/45 shadow-[0_0_28px_rgba(52,211,153,0.12)]">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="space-y-2 min-w-[240px]">
+            <div className="flex items-center gap-2.5">
+              <div className="w-10 h-10 rounded-xl bg-emerald-400/15 border border-emerald-400/35 flex items-center justify-center text-emerald-400 shrink-0">
+                <span className="material-symbols-outlined text-[22px]">group_add</span>
+              </div>
+              <div>
+                <h2 className="text-lg font-bold font-headline text-white tracking-tight">
+                  Referral Bonus Withdrawal
+                </h2>
+                <p className="text-xs text-slate-400 font-body tabular-nums">
+                  8-Level Bonus · {unlockedLevels} / 8 levels unlocked
+                </p>
+              </div>
+            </div>
+
+            <div className="pt-2">
+              <div className="text-xs text-slate-400 font-body">Available to Withdraw</div>
+              <div className="text-3xl font-black font-headline text-white tabular-nums tracking-tight flex items-baseline gap-2">
+                <span>${availableReferralBonus.toFixed(2)}</span>
+                <span className="text-sm font-mono font-semibold text-emerald-400">USDT</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400 font-body mt-1 tabular-nums">
+                <span>Total Earned ${referralBonusEarned.toFixed(2)}</span>
+                <span aria-hidden="true">·</span>
+                <span>Used / Pending ${referralBonusUsed.toFixed(2)}</span>
+              </div>
+            </div>
+          </div>
+
+          <form
+            onSubmit={handleWithdrawReferralBonus}
+            className="flex-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1fr_1.4fr_auto] gap-3 items-end"
+          >
+            <div className="space-y-1">
+              <div className="flex items-center justify-between text-xs text-slate-300 font-body">
+                <label htmlFor="ref-bonus-amount">Amount (USDT)</label>
+                <button
+                  type="button"
+                  disabled={availableReferralBonus <= 0 || readOnly}
+                  onClick={() => setWithdrawAmount(availableReferralBonus.toFixed(2))}
+                  className="text-emerald-400 hover:text-emerald-300 font-semibold disabled:opacity-40 cursor-pointer"
+                >
+                  Max
+                </button>
+              </div>
+              <input
+                id="ref-bonus-amount"
+                type="number"
+                min="0.01"
+                step="0.01"
+                max={availableReferralBonus > 0 ? availableReferralBonus : undefined}
+                value={withdrawAmount}
+                onChange={(e) => setWithdrawAmount(e.target.value)}
+                placeholder="0.00"
+                disabled={readOnly || isSubmittingWithdraw}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#081523] border border-[#1c2b3b] text-sm text-white font-mono tabular-nums placeholder-slate-500 focus:outline-none focus:border-emerald-400"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <div className="flex items-center justify-between text-xs text-slate-300 font-body">
+                <label htmlFor="ref-bonus-dest">Destination Wallet (Locked)</label>
+                <span className="inline-flex items-center gap-1 text-[11px] text-emerald-400 font-medium">
+                  <span className="material-symbols-outlined text-[13px]">lock</span>
+                  <span>Connected Wallet</span>
+                </span>
+              </div>
+              <input
+                id="ref-bonus-dest"
+                type="text"
+                value={walletAddress || ''}
+                readOnly
+                aria-readonly="true"
+                placeholder="Connect wallet first"
+                title={walletAddress ? `Locked to connected wallet: ${walletAddress}` : 'Connect wallet first'}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#06101b] border border-[#1c2b3b] text-xs sm:text-sm text-slate-200 font-mono cursor-not-allowed opacity-90 focus:outline-none select-all"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={readOnly || isSubmittingWithdraw || availableReferralBonus <= 0 || !walletAddress}
+              className="sm:col-span-2 lg:col-span-1 px-6 py-2.5 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-500 hover:from-emerald-300 hover:to-teal-400 disabled:opacity-45 disabled:cursor-not-allowed text-[#071521] text-xs font-headline font-extrabold flex items-center justify-center gap-2 transition-all cursor-pointer whitespace-nowrap shrink-0 min-h-[42px]"
+            >
+              <span className="material-symbols-outlined text-[18px]">
+                {isSubmittingWithdraw ? 'hourglass_top' : 'account_balance_wallet'}
+              </span>
+              <span>{isSubmittingWithdraw ? 'Submitting...' : 'Withdraw Now'}</span>
+            </button>
+          </form>
+        </div>
+
+        {withdrawFeedback && (
+          <div
+            className={`mt-4 px-4 py-2.5 rounded-xl text-xs font-body flex items-center gap-2 border ${
+              withdrawFeedback.type === 'success'
+                ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-200'
+                : 'bg-red-500/15 border-red-500/40 text-red-200'
+            }`}
+          >
+            <span className="material-symbols-outlined text-[16px]">
+              {withdrawFeedback.type === 'success' ? 'check_circle' : 'error'}
+            </span>
+            <span>{withdrawFeedback.message}</span>
+          </div>
+        )}
       </div>
 
       {/* Main Filter & Search Control Bar */}

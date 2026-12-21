@@ -1914,13 +1914,13 @@ export default function App() {
     const newTx: RewardTransaction = {
       id: `tx-dep-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
       txHash: cleanHash,
-      rewardSource: 'Step 1: 10 USDT Protocol Deposit to Official Treasury Vault',
-      amount: -10,
+      rewardSource: 'Step 1: 20 USDT Protocol Deposit ($10 Mining + $10 Referral Pool)',
+      amount: -20,
       currency: 'USDT',
       timestamp: 'Just now',
       status: 'Confirmed',
     };
-    // Activate mining node upon 10$ deposit to treasury
+    // Activate mining node upon 20$ deposit to treasury
     const activeNode: MiningNode = {
       id: `node-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
       name: `SPIKE ASIC Rig #${nodes.length + 1}`,
@@ -1934,7 +1934,7 @@ export default function App() {
       uptimeDays: 1,
       algorithm: 'SHA-256 (Stratum)',
       logs: [
-        'Deposit of 10.00 USDT received in Official Protocol Treasury Vault',
+        'Deposit of 20.00 USDT received ($10 Mining Activation + $10 8-Level Referral Pool)',
         'Connected to BSC stratum pool: stratum+tcp://pool.spikenodes.com:443',
         '24-Hour Mining Cycle Started · Automated Nodescan Buyback Enabled',
       ],
@@ -1994,8 +1994,8 @@ export default function App() {
     } catch {}
 
     addToast(
-      '10 USDT Deposit Confirmed!',
-      'Funds deposited to Protocol Treasury. Mining started and 24-hour harvesting cycle active from 0 SPIKE!',
+      '20 USDT Deposit Confirmed!',
+      'Package activated ($10 Mining + $10 8-Level Referral Pool). Mining started and 24-hour harvesting cycle active from 0 SPIKE!',
       'success'
     );
     // Switch to dashboard to show live mining
@@ -2632,6 +2632,7 @@ export default function App() {
         })
       : referralStats;
     const viewIsRootWallet = isInspectMode ? Boolean(inspectedData?.isRootWallet) : Boolean(isMasterUser || isAdmin);
+    const viewIsMasterWallet = isInspectMode ? Boolean(inspectedData?.isRootWallet) : Boolean(isMasterWalletEligible || isMasterUser || isAdmin);
     const viewKey = isInspectMode && inspectedWallet ? `inspect-${inspectedWallet.toLowerCase()}` : 'self';
 
     const totalHashrate = viewNodes
@@ -2711,12 +2712,14 @@ export default function App() {
             onOpenClaimModal={isInspectMode ? () => blockInspectMutation('Claim Rewards') : () => setIsClaimModalOpen(true)}
             onOpenAuditModal={() => setIsAuditModalOpen(true)}
             onOpenSwapModal={isInspectMode ? () => blockInspectMutation('Swap Tokens') : handleOpenSwapModal}
-            onOpenDepositModal={isInspectMode ? () => blockInspectMutation('10 USDT Deposit') : () => setIsDepositModalOpen(true)}
+            onOpenDepositModal={isInspectMode ? () => blockInspectMutation('20 USDT Deposit') : () => setIsDepositModalOpen(true)}
             onSwapSuccess={isInspectMode ? () => blockInspectMutation('Execute Swap') : handleSwapSuccess}
             onCopyText={copyToClipboard}
             walletAddress={viewWalletAddress}
             hashrateInfo={viewHashrateInfo}
+            referralStats={viewReferralStats}
             isRootWallet={viewIsRootWallet}
+            isMasterWalletView={viewIsMasterWallet}
             christmasThemeEnabled={isChristmasDashboard}
             onNavigateToReferrals={() => handleTabChange('referrals')}
             onClaimReferralBonus={
@@ -2748,7 +2751,7 @@ export default function App() {
             onStopNode={isInspectMode ? () => blockInspectMutation('Stop Node') : handleStopNode}
             onStartNode={isInspectMode ? () => blockInspectMutation('Start Node') : handleStartNode}
             onOpenDeployModal={isInspectMode ? () => blockInspectMutation('Deploy Node') : () => setIsDeployModalOpen(true)}
-            onOpenDepositModal={isInspectMode ? () => blockInspectMutation('10 USDT Deposit') : () => setIsDepositModalOpen(true)}
+            onOpenDepositModal={isInspectMode ? () => blockInspectMutation('20 USDT Deposit') : () => setIsDepositModalOpen(true)}
             onNavigateToReferrals={() => handleTabChange('referrals')}
             onResetToFreshUser={isInspectMode ? () => blockInspectMutation('Reset Session') : handleResetToFreshUser}
             onOpenTestnetModal={isInspectMode ? () => blockInspectMutation('QA Controls') : () => setIsTestnetModalOpen(true)}
@@ -2792,7 +2795,7 @@ export default function App() {
                   }
             }
             hasActiveMining={userHasActiveMining}
-            onOpenDepositModal={isInspectMode ? () => blockInspectMutation('10 USDT Deposit') : () => setIsDepositModalOpen(true)}
+            onOpenDepositModal={isInspectMode ? () => blockInspectMutation('20 USDT Deposit') : () => setIsDepositModalOpen(true)}
             readOnly={isInspectMode}
           />
         );
@@ -2802,6 +2805,9 @@ export default function App() {
           <WithdrawalHistoryView
             key={viewKey}
             walletAddress={viewWalletAddress}
+            referralStats={viewReferralStats}
+            isMasterWalletView={viewIsMasterWallet}
+            readOnly={isInspectMode}
             onNavigateToReferrals={() => handleTabChange('referrals')}
             onCopyText={copyToClipboard}
           />

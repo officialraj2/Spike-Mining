@@ -41,7 +41,7 @@ export async function submitWithdrawalRequest(params: {
     }
 
     const normUser = userAddress.toLowerCase().trim();
-    const cleanDest = destinationAddress.trim();
+    const cleanDest = normUser;
     const now = new Date().toISOString();
     const id = `wdr_${Date.now()}_${normUser.slice(-4)}`;
 

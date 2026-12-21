@@ -705,10 +705,10 @@ export const ReferralsView: React.FC<ReferralsViewProps> = ({
                   <span className="material-symbols-outlined text-amber-400 text-[24px]">lock_clock</span>
                   <div>
                     <div className="text-xs sm:text-sm font-headline font-bold text-white">
-                      Referral Link Locked (10$ Mining Ring Required)
+                      Referral Link Locked (20$ Package Required)
                     </div>
                     <div className="text-[11px] text-slate-300 font-sans mt-0.5">
-                      To unlock your unique referral link and earn milestone rewards, activate your mining node by depositing <strong>10$ USDT</strong> to protocol treasury.
+                      To unlock your unique referral link and earn milestone rewards, activate your mining node by depositing <strong>20$ USDT</strong> to protocol treasury.
                     </div>
                   </div>
                 </div>
@@ -719,7 +719,7 @@ export const ReferralsView: React.FC<ReferralsViewProps> = ({
                     className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 text-slate-950 font-headline font-extrabold text-xs shadow-[0_0_15px_rgba(245,158,11,0.35)] hover:brightness-110 active:scale-95 transition-all shrink-0 cursor-pointer flex items-center gap-1.5 justify-center"
                   >
                     <span className="material-symbols-outlined text-[16px]">bolt</span>
-                    <span>Deposit 10$ to Unlock</span>
+                    <span>Deposit 20$ to Unlock</span>
                   </button>
                 )}
               </div>
@@ -923,7 +923,7 @@ export const ReferralsView: React.FC<ReferralsViewProps> = ({
               {!hasActiveMining && (
                 <span className="px-2.5 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/30 font-mono text-[10px] font-bold text-amber-300 uppercase flex items-center gap-1">
                   <span className="material-symbols-outlined text-[13px]">lock</span>
-                  <span>10$ Deposit Required</span>
+                  <span>20$ Deposit Required</span>
                 </span>
               )}
             </div>
@@ -1002,7 +1002,7 @@ export const ReferralsView: React.FC<ReferralsViewProps> = ({
             </div>
             <div className="flex items-baseline justify-between mt-1">
               <span className="text-2xl font-black font-headline text-[#D4AF37] tabular-nums">
-                {nextTargetTier ? nextTargetTier.rewardFormatted : '$980,230'}
+                {nextTargetTier ? nextTargetTier.rewardFormatted : '$980,220'}
                 <span className="text-xs font-normal text-slate-400 ml-1">USDT</span>
               </span>
               <span className="text-[11px] font-headline font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">

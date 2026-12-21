@@ -118,7 +118,7 @@ export const TeamRewardMilestonesSection: React.FC<TeamRewardMilestonesSectionPr
             </div>
             <div>
               <div className="text-white font-bold text-sm sm:text-base flex items-center justify-center sm:justify-start gap-2">
-                <span>Mining Ring Activation Required ($10 USDT)</span>
+                <span>Mining Ring Activation Required ($20 USDT)</span>
                 <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30 uppercase">Locked</span>
               </div>
               <p className="text-xs text-slate-300 mt-0.5">
@@ -131,7 +131,7 @@ export const TeamRewardMilestonesSection: React.FC<TeamRewardMilestonesSectionPr
               onClick={onOpenDepositModal}
               className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-black text-xs uppercase tracking-wider shadow-lg shadow-amber-500/20 transition-all hover:scale-105 shrink-0"
             >
-              Deposit $10 To Activate
+              Deposit $20 To Activate
             </button>
           )}
         </div>
@@ -182,7 +182,7 @@ export const TeamRewardMilestonesSection: React.FC<TeamRewardMilestonesSectionPr
           </div>
           <div className="flex items-center gap-2 text-[#D4AF37] font-semibold">
             <span className="material-symbols-outlined text-[18px]">military_tech</span>
-            <span>Cumulative Rewards: Up to $980,230 USDT Total Career Bonus</span>
+            <span>Cumulative Rewards: Up to $980,220 USDT Total Career Bonus</span>
           </div>
         </div>
       </div>

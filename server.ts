@@ -1278,7 +1278,7 @@ async function executeBackendOnChainSpkPayout(recipientAddress: string, spkAmoun
 async function getLiveTreasuryUsdt(): Promise<{ totalUsdt: number; breakdown: Record<string, number> }> {
   const activeTreasury = db.getTreasuryInfo().treasuryWalletAddress || '0xD833e2f6fC850cFe3B39F49e34F9231f0AB2b6bF';
   const wallets = Array.from(new Set([
-    activeTreasury, // Official Protocol Deposit Wallet (10.00 USDT on BSC mainnet)
+    activeTreasury, // Official Protocol Deposit Wallet (20.00 USDT on BSC mainnet)
     '0x3471e07c4d2f7e11c155760a7b386e616b5c3715', // Master Protocol Creator / Reserve
   ]));
   const breakdown: Record<string, number> = {};
@@ -1310,9 +1310,10 @@ app.get('/api/deposit/config', async (_req: Request, res: Response) => {
     res.json({
       success: true,
       officialWallet: treasury.treasuryWalletAddress,
-      amount: 10,
+      amount: 20,
       miningActivationCost: 10,
-      totalProjectCost: 10,
+      referralPoolAmount: 10,
+      totalProjectCost: 20,
       network: 'BNB Smart Chain (BEP-20)',
       autoVerify: true,
       treasuryBalanceUsdt: effectiveUsdt,
@@ -1323,9 +1324,10 @@ app.get('/api/deposit/config', async (_req: Request, res: Response) => {
     res.json({
       success: true,
       officialWallet: treasury.treasuryWalletAddress,
-      amount: 10,
+      amount: 20,
       miningActivationCost: 10,
-      totalProjectCost: 10,
+      referralPoolAmount: 10,
+      totalProjectCost: 20,
       network: 'BNB Smart Chain (BEP-20)',
       autoVerify: true,
       treasuryBalanceUsdt: treasury.treasuryBalanceUsdt,
@@ -1374,9 +1376,14 @@ app.post('/api/admin/treasury/update-address', requireAdminSignature, (req: Requ
 
 app.post('/api/treasury/deposit', (req: Request, res: Response) => {
   try {
-    const { userAddress, amount = 10, txHash } = req.body || {};
+    const { userAddress, amount = 20, txHash } = req.body || {};
+    const parsedAmount = Number(amount);
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+      res.status(400).json({ success: false, error: 'Deposit amount must be a positive number' });
+      return;
+    }
     const effectiveAddress = userAddress || '0x71C8a914B97e889F12A0987cB32456Fa12349A2';
-    const result = db.processTreasuryDeposit(effectiveAddress, Number(amount) || 10, txHash);
+    const result = db.processTreasuryDeposit(effectiveAddress, parsedAmount, txHash) as any;
     if (result.success) {
       if (result.user) {
         syncDocument('users', effectiveAddress.toLowerCase(), result.user).catch(() => {});
@@ -1384,11 +1391,63 @@ app.post('/api/treasury/deposit', (req: Request, res: Response) => {
       if (result.node) {
         syncDocument('nodes', result.node.id, result.node).catch(() => {});
       }
+      if (result.referralDistribution) {
+        for (const u of result.referralDistribution.updatedUsers || []) {
+          if (u?.address) {
+            syncDocument('users', u.address.toLowerCase(), u).catch(() => {});
+          }
+        }
+        for (const p of result.referralDistribution.payouts || []) {
+          if (p?.transaction?.id) {
+            syncDocument('transactions', p.transaction.id, p.transaction).catch(() => {});
+          }
+        }
+      }
       syncDocument('settings', 'global', db.getSettings()).catch(() => {});
     }
     res.json(result);
   } catch (err: any) {
     res.status(500).json({ success: false, error: err?.message || 'Failed to process treasury deposit' });
+  }
+});
+
+app.post('/api/admin/referral-distribution/distribute', requireAdminSignature, (req: Request, res: Response) => {
+  try {
+    const { activatorAddress, txHash, allowRepeat = false } = req.body || {};
+    if (!activatorAddress || typeof activatorAddress !== 'string' || !/^0x[a-fA-F0-9]{40}$/.test(activatorAddress.trim())) {
+      res.status(400).json({ success: false, error: 'Valid activatorAddress (0x...) is required' });
+      return;
+    }
+    const result = db.distributeEightLevelReferralPool(activatorAddress.trim(), txHash, {
+      allowRepeat: Boolean(allowRepeat),
+    });
+    if (result.success) {
+      for (const u of result.updatedUsers) {
+        if (u?.address) {
+          syncDocument('users', u.address.toLowerCase(), u).catch(() => {});
+        }
+      }
+      for (const p of result.payouts) {
+        if (p?.transaction?.id) {
+          syncDocument('transactions', p.transaction.id, p.transaction).catch(() => {});
+        }
+      }
+      syncDocument('settings', 'global', db.getSettings()).catch(() => {});
+    }
+    res.json({
+      success: result.success,
+      alreadyDistributed: result.alreadyDistributed,
+      poolAmount: result.poolAmount,
+      distributedTotal: result.distributedTotal,
+      treasuryRemainder: result.treasuryRemainder,
+      treasuryBalanceUsdt: result.treasuryBalanceUsdt,
+      payouts: result.payouts.map(({ transaction, ...rest }) => ({
+        ...rest,
+        txId: transaction?.id || null,
+      })),
+    });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to distribute 8-level referral pool' });
   }
 });
 
@@ -1842,16 +1901,51 @@ app.get('/api/withdrawals', (req: Request, res: Response) => {
 app.post('/api/withdrawals/request', (req: Request, res: Response) => {
   try {
     const { userAddress, destinationAddress, amount, source, milestoneLabel } = req.body || {};
-    if (!userAddress || !amount) {
-      res.status(400).json({ success: false, error: 'userAddress and amount are required' });
+    const parsedAmount = Number(amount);
+    if (!userAddress || typeof userAddress !== 'string' || !Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+      res.status(400).json({ success: false, error: 'Valid userAddress and positive amount are required' });
       return;
     }
+    const cleanUser = userAddress.trim();
+    if (!/^0x[a-fA-F0-9]{40}$/.test(cleanUser)) {
+      res.status(400).json({ success: false, error: 'Valid connected BEP-20 wallet address (0x...) is required' });
+      return;
+    }
+    if (destinationAddress && typeof destinationAddress === 'string' && destinationAddress.trim().toLowerCase() !== cleanUser.toLowerCase()) {
+      res.status(400).json({
+        success: false,
+        error: 'Destination address cannot be changed. Withdrawals are locked to your connected wallet address.',
+      });
+      return;
+    }
+    const cleanDest = cleanUser;
+
+    const effectiveSource = typeof source === 'string' && source.trim() ? source.trim() : 'milestone_reward';
+    if (effectiveSource === 'referral_bonus') {
+      const refStats = db.getReferralStats(cleanUser) as any;
+      const earned = Number(refStats?.referralBonusTotal ?? 0);
+      const used = db
+        .getWithdrawalRequests(cleanUser)
+        .filter((w) => w.source === 'referral_bonus' && (w.status === 'pending' || w.status === 'approved'))
+        .reduce((sum, w) => sum + (Number(w.amount) || 0), 0);
+      const available = Math.max(0, +(earned - used).toFixed(2));
+      if (parsedAmount > available) {
+        res.status(400).json({
+          success: false,
+          error: `Insufficient referral bonus balance. Available: $${available.toFixed(2)} USDT.`,
+        });
+        return;
+      }
+    }
+
     const result = db.createWithdrawalRequest({
-      userAddress,
-      destinationAddress: destinationAddress || userAddress,
-      amount: Number(amount),
-      source: source || 'milestone_reward',
-      milestoneLabel: milestoneLabel || 'Team Milestone Reward',
+      userAddress: cleanUser,
+      destinationAddress: cleanDest,
+      amount: +parsedAmount.toFixed(2),
+      source: effectiveSource,
+      milestoneLabel:
+        milestoneLabel ||
+        (effectiveSource === 'referral_bonus' ? '8-Level Referral Bonus Withdrawal' : 'Team Milestone Reward'),
     });
 
     if (result.success && result.request) {

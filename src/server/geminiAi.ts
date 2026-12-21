@@ -41,12 +41,12 @@ CORE KNOWLEDGE DOMAINS:
      • Level 2 (100 Team): Boosts to 400 VH/s (15-day target cycle).
      • Level 3 (1,000 Team): Boosts to 600 VH/s (10-day cycle).
      • Level 4 (5,000 Team): Boosts to 857.14 VH/s (7-day cycle).
-   - Milestone USDT Payouts: Multi-tier rewards (Level 1: $30 USDT, Level 2: $200 USDT, Level 3: $2,000 USDT) claimable directly to wallet.
+   - Milestone USDT Payouts: Multi-tier rewards (Level 1: $20 USDT, Level 2: $200 USDT, Level 3: $2,000 USDT) claimable directly to wallet.
    - Verification: Dashboard > "Referrals" provides real-time bound addresses, active mining telemetry, team volume, and claim status.
 
 3. NODE PROVISIONING & ONBOARDING WORKFLOW:
    - Step 1 [Wallet Connection]: Connect Web3 wallet (MetaMask, TrustWallet, Binance Web3) via BNB Smart Chain (BEP-20).
-   - Step 2 [Protocol Entry]: Deposit $10.00 USDT into the Official Protocol Treasury to authenticate the node, start 24h cloud mining, and unlock referral mechanics.
+   - Step 2 [Protocol Entry]: Deposit $20.00 USDT ($10 mining activation + $10 8-level referral pool) into the Official Protocol Treasury to authenticate the node, start 24h cloud mining, and unlock referral mechanics.
    - Step 3 [Daily Harvest]: Access the dashboard daily to harvest mined SPIKE tokens and convert to USDT.
 
 ============================================================
@@ -99,7 +99,7 @@ export function getSmartLocalResponse(message: string): string {
     lower.includes('sponsor') ||
     lower.includes('downline')
   ) {
-    return `👥 **Referral Matrix & Network Verification Guide:**\n\n1. **Unique Cryptographic Code:** Dashboard ke **Referrals** tab me aapka on-chain code (e.g. \`SPK-XXXXXX\`) generate hota hai.\n2. **Live Network Telemetry:**\n   - Dashboard > **Referrals** tab me aap apne saare **Direct Bound Wallets**, unka **Active Mining Status**, aur **Cumulative Team Volume** real-time monitor kar sakte hain.\n3. **Hashrate Speed Acceleration (Multipliers):**\n   - **Level 1 (10 Directs):** 200 VH/s Hashrate (Target mining duration 60 days se ghatkar 30 days ho jata hai).\n   - **Level 2 (100 Total Team):** 400 VH/s Hashrate (Target 15 days me complete).\n   - **Level 3 (1,000 Team):** 600 VH/s Hashrate (Target 10 days me complete).\n4. **Institutional Milestone Rewards:** Direct USDT milestone bonuses (Level 1: $30 USDT, Level 2: $200 USDT, Level 3: $2,000 USDT) seedhe aapke Web3 wallet me claimable hote hain.`;
+    return `👥 **Referral Matrix & Network Verification Guide:**\n\n1. **Unique Cryptographic Code:** Dashboard ke **Referrals** tab me aapka on-chain code (e.g. \`SPK-XXXXXX\`) generate hota hai.\n2. **Live Network Telemetry:**\n   - Dashboard > **Referrals** tab me aap apne saare **Direct Bound Wallets**, unka **Active Mining Status**, aur **Cumulative Team Volume** real-time monitor kar sakte hain.\n3. **Hashrate Speed Acceleration (Multipliers):**\n   - **Level 1 (10 Directs):** 200 VH/s Hashrate (Target mining duration 60 days se ghatkar 30 days ho jata hai).\n   - **Level 2 (100 Total Team):** 400 VH/s Hashrate (Target 15 days me complete).\n   - **Level 3 (1,000 Team):** 600 VH/s Hashrate (Target 10 days me complete).\n4. **Institutional Milestone Rewards:** Direct USDT milestone bonuses (Level 1: $20 USDT, Level 2: $200 USDT, Level 3: $2,000 USDT) seedhe aapke Web3 wallet me claimable hote hain.`;
   }
 
   // Rig / Node Activation Workflow
@@ -113,7 +113,7 @@ export function getSmartLocalResponse(message: string): string {
     lower.includes('5$') ||
     lower.includes('10$')
   ) {
-    return `🚀 **Validator Rig & Node Activation Protocol:**\n\n1. **Step 1 [Wallet Authentication]:** Apna Web3 Wallet (MetaMask, TrustWallet ya Binance Web3) connect karein aur network **BNB Smart Chain (BEP-20)** select karein.\n2. **Step 2 [Protocol Entry — $10.00 USDT]:** "Deposit / Protocol Entry" option par click karke $10 USDT deposit karein. Isse aapka mining ring active hota hai, 24-hour mining start hoti hai aur referral link permanently unlock ho jata hai.\n3. **Step 3 [Daily Harvest Cycle]:** Har 24 ghante baad dashboard par aakar "Harvest Rewards" claim karein aur USDT me swap karein.`;
+    return `🚀 **Validator Rig & Node Activation Protocol:**\n\n1. **Step 1 [Wallet Authentication]:** Apna Web3 Wallet (MetaMask, TrustWallet ya Binance Web3) connect karein aur network **BNB Smart Chain (BEP-20)** select karein.\n2. **Step 2 [Protocol Entry — $20.00 USDT]:** "Deposit / Protocol Entry" option par click karke $20 USDT deposit karein ($10 mining + $10 8-level referral pool). Isse aapka mining ring active hota hai, 24-hour mining start hoti hai aur referral link permanently unlock ho jata hai.\n3. **Step 3 [Daily Harvest Cycle]:** Har 24 ghante baad dashboard par aakar "Harvest Rewards" claim karein aur USDT me swap karein.`;
   }
 
   // Withdrawals & Payouts
@@ -127,7 +127,7 @@ export function getSmartLocalResponse(message: string): string {
   }
 
   // Default Professional Introduction
-  return `👋 **Namaste! Welcome to SPIKE Protocol Intelligence.**\n\nMain aapka specialized Web3 Cloud Mining and Validator Guide hoon. Main aapki nimnlikhit vishayon me sahayata kar sakta hoon:\n\n• ⚡ **Cloud Mining Architecture:** Automated 24h hashing aur 3.88% daily yield benefits\n• 👥 **Referral Matrix & Analytics:** Direct bound wallets check karna aur milestone bonuses unlock karna\n• 🚀 **Node & Rig Activation:** Treasury deposit ($10 USDT Protocol Entry) se mining aur referral unlock\n• 🔐 **Web3 Infrastructure:** BNB Smart Chain wallet connection aur reward settlement\n\nAap apna sawal neeche type kar sakte hain!`;
+  return `👋 **Namaste! Welcome to SPIKE Protocol Intelligence.**\n\nMain aapka specialized Web3 Cloud Mining and Validator Guide hoon. Main aapki nimnlikhit vishayon me sahayata kar sakta hoon:\n\n• ⚡ **Cloud Mining Architecture:** Automated 24h hashing aur 3.88% daily yield benefits\n• 👥 **Referral Matrix & Analytics:** Direct bound wallets check karna aur milestone bonuses unlock karna\n• 🚀 **Node & Rig Activation:** Treasury deposit ($20 USDT Protocol Entry) se mining aur referral unlock\n• 🔐 **Web3 Infrastructure:** BNB Smart Chain wallet connection aur reward settlement\n\nAap apna sawal neeche type kar sakte hain!`;
 }
 
 export async function processAiMiningChat(message: string, language: 'en' | 'hi' = 'en'): Promise<string> {
