@@ -67,13 +67,15 @@ export async function persistMiningStart(params: {
       _writtenAt: new Date().toISOString(),
     }, { merge: true });
 
-    // Also update the user's root document in Firestore (complies with isValidUserProfile security rule)
+    // Also update the user's root document in Firestore while preserving existing balanceUsdt, role, and status
     const userDocRef = doc(firestoreDb, 'users', norm);
+    const existingSnap = await getDoc(userDocRef).catch(() => null);
+    const existingUser = existingSnap && existingSnap.exists() ? (existingSnap.data() as any) : null;
     await setDoc(userDocRef, {
-      address: norm,
-      balanceUsdt: 0,
-      role: 'user',
-      status: 'active',
+      address: existingUser?.address || norm,
+      balanceUsdt: typeof existingUser?.balanceUsdt === 'number' ? existingUser.balanceUsdt : 0,
+      role: existingUser?.role || 'user',
+      status: existingUser?.status || 'active',
       hasActivatedMining: true,
       hasDepositedTreasury: true,
       miningCycleStartTime: now,

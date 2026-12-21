@@ -485,6 +485,38 @@ export async function syncReferralsForUser(dbInstance: any, walletAddress: strin
       });
     }
 
+    // 4. Sync withdrawals for this wallet from Firestore so separate referral/milestone checks prevent double withdrawal
+    const targetNorm = String(walletAddress || '').toLowerCase().trim();
+    if (targetNorm) {
+      const wSnap = await getDocs(
+        query(collection(firestore, 'withdrawals'), where('userAddress', '==', targetNorm))
+      ).catch(() => null);
+      if (wSnap && !wSnap.empty) {
+        if (!Array.isArray(dbInstance.data.withdrawalRequests)) dbInstance.data.withdrawalRequests = [];
+        wSnap.forEach((d) => {
+          const data = d.data() || {};
+          const wId = data.id || d.id;
+          if (!wId) return;
+          const idx = dbInstance.data.withdrawalRequests.findIndex((w: any) => w.id === wId);
+          const normalized = {
+            ...data,
+            id: wId,
+            userAddress: String(data.userAddress || targetNorm).toLowerCase(),
+            destinationAddress: String(data.destinationAddress || data.userAddress || targetNorm).toLowerCase(),
+            amount: Number(data.amount) || 0,
+            source: data.source || 'milestone_reward',
+            status: data.status || 'pending',
+          };
+          if (idx >= 0) {
+            dbInstance.data.withdrawalRequests[idx] = { ...dbInstance.data.withdrawalRequests[idx], ...normalized };
+          } else {
+            dbInstance.data.withdrawalRequests.unshift(normalized);
+          }
+          updatedCount++;
+        });
+      }
+    }
+
     if (updatedCount > 0) {
       dbInstance.save();
     }

@@ -1900,7 +1900,7 @@ app.get('/api/withdrawals', (req: Request, res: Response) => {
   }
 });
 
-app.post('/api/withdrawals/request', (req: Request, res: Response) => {
+app.post('/api/withdrawals/request', async (req: Request, res: Response) => {
   try {
     const { userAddress, destinationAddress, amount, source, milestoneLabel } = req.body || {};
     const parsedAmount = Number(amount);
@@ -1922,12 +1922,14 @@ app.post('/api/withdrawals/request', (req: Request, res: Response) => {
     }
     const cleanDest = cleanUser;
 
+    await syncReferralsForUser(db, cleanUser).catch(() => {});
     const effectiveSource = typeof source === 'string' && source.trim() ? source.trim() : 'milestone_reward';
+    const refStats = db.getReferralStats(cleanUser) as any;
+    const allUserWithdrawals = db.getWithdrawalRequests(cleanUser);
+
     if (effectiveSource === 'referral_bonus') {
-      const refStats = db.getReferralStats(cleanUser) as any;
       const earned = Number(refStats?.referralBonusTotal ?? 0);
-      const used = db
-        .getWithdrawalRequests(cleanUser)
+      const used = allUserWithdrawals
         .filter((w) => w.source === 'referral_bonus' && (w.status === 'pending' || w.status === 'approved'))
         .reduce((sum, w) => sum + (Number(w.amount) || 0), 0);
       const available = Math.max(0, +(earned - used).toFixed(2));
@@ -1935,6 +1937,19 @@ app.post('/api/withdrawals/request', (req: Request, res: Response) => {
         res.status(400).json({
           success: false,
           error: `Insufficient referral bonus balance. Available: $${available.toFixed(2)} USDT.`,
+        });
+        return;
+      }
+    } else if (effectiveSource === 'milestone_reward') {
+      const earned = Number(refStats?.milestoneRewardsClaimed ?? 0);
+      const used = allUserWithdrawals
+        .filter((w) => w.source !== 'referral_bonus' && (w.status === 'pending' || w.status === 'approved'))
+        .reduce((sum, w) => sum + (Number(w.amount) || 0), 0);
+      const available = Math.max(0, +(earned - used).toFixed(2));
+      if (parsedAmount > available) {
+        res.status(400).json({
+          success: false,
+          error: `Insufficient milestone reward balance. Available: $${available.toFixed(2)} USDT.`,
         });
         return;
       }

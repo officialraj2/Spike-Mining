@@ -28,6 +28,11 @@ export interface ReferralStatsData {
   activeDownlinePartners?: number;
   activeTotalPartners?: number;
   totalCommissions: number;
+  referralBonusTotal?: number;
+  todayReferralBonus?: number;
+  todayMilestoneBonus?: number;
+  todayEarning?: number;
+  unlockedReferralLevels?: number;
   levelCounts?: Record<number, number>;
   activeLevelCounts?: Record<number, number>;
   milestoneRewardsClaimed?: number;
@@ -384,9 +389,8 @@ export const ReferralsView: React.FC<ReferralsViewProps> = ({
   const backendMilestonesClaimed = Number(effectiveStats?.milestoneRewardsClaimed || 0);
   const effectiveMilestoneSum = Math.max(claimedMilestoneRewardSum, backendMilestonesClaimed);
 
-  const directCommissions = (effectiveStats?.referrals || []).reduce((acc: number, r: any) => acc + (r.commissionUsdt || 0), 0);
-  // Total Earned strictly equals the sum of genuine claimed milestone rewards + direct referral commissions
-  const totalEarnedUsdt = +(effectiveMilestoneSum + directCommissions).toFixed(2);
+  // Strictly Milestone-only earnings (Referral Bonus is tracked & withdrawn separately in Withdrawal System)
+  const totalEarnedUsdt = +effectiveMilestoneSum.toFixed(2);
   
   const referralsList = [...(effectiveStats?.referrals || [])].sort((a: any, b: any) => {
     const timeA = new Date(a.createdAt || a.joinedAt || a.timestamp || 0).getTime();
@@ -410,18 +414,18 @@ export const ReferralsView: React.FC<ReferralsViewProps> = ({
     }
   }, [walletAddress]);
 
-  const pendingAmount = activeWithdrawals
+  // Strictly Milestone-only withdrawals (exclude 8-level referral_bonus withdrawals)
+  const milestoneWithdrawals = activeWithdrawals.filter((w) => w.source !== 'referral_bonus');
+  const pendingAmount = milestoneWithdrawals
     .filter((w) => w.status === 'pending')
     .reduce((sum, w) => sum + (Number(w.amount) || 0), 0);
-  const approvedAmount = activeWithdrawals
+  const approvedAmount = milestoneWithdrawals
     .filter((w) => w.status === 'approved')
     .reduce((sum, w) => sum + (Number(w.amount) || 0), 0);
 
   const totalWithdrawnAndPending = +(pendingAmount + approvedAmount).toFixed(2);
 
-  // Available rewards to withdraw: Strictly Total Earned minus All Processed & In-Review Withdrawals
-  // If user withdraws total amount, this is strictly 0.00!
-  // If user withdraws partial amount, this is strictly whatever is left!
+  // Available milestone rewards to withdraw: Strictly Milestone Earned minus Milestone Withdrawals
   const availableToWithdraw = Math.max(0, +(totalEarnedUsdt - totalWithdrawnAndPending).toFixed(2));
 
   const [claimSuccess, setClaimSuccess] = useState<string | null>(null);
@@ -486,7 +490,7 @@ export const ReferralsView: React.FC<ReferralsViewProps> = ({
       if (!prev) return null;
       return {
         ...prev,
-        totalCommissions: +(newMilestoneSum + directCommissions).toFixed(2),
+        totalCommissions: +(newMilestoneSum + Number(prev.referralBonusTotal || 0)).toFixed(2),
         milestoneRewardsClaimed: newMilestoneSum,
       };
     });

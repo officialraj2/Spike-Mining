@@ -1503,12 +1503,33 @@ class PersistentDatabase {
     const todayEarning = +(todayReferralBonus + todayMilestoneBonus).toFixed(2);
 
     const withdrawals = this.getWithdrawalRequests(norm);
-    const pendingWithdrawalsAmount = withdrawals
+    const refWithdrawals = withdrawals.filter((w) => w.source === 'referral_bonus');
+    const milestoneWithdrawals = withdrawals.filter((w) => w.source !== 'referral_bonus');
+
+    const referralPendingWithdrawals = refWithdrawals
       .filter((w) => w.status === 'pending')
       .reduce((sum, w) => sum + w.amount, 0);
-    const approvedWithdrawalsAmount = withdrawals
+    const referralApprovedWithdrawals = refWithdrawals
       .filter((w) => w.status === 'approved')
       .reduce((sum, w) => sum + w.amount, 0);
+    const availableReferralBonus = Math.max(
+      0,
+      +(referralBonusTotal - referralPendingWithdrawals - referralApprovedWithdrawals).toFixed(2)
+    );
+
+    const milestonePendingWithdrawals = milestoneWithdrawals
+      .filter((w) => w.status === 'pending')
+      .reduce((sum, w) => sum + w.amount, 0);
+    const milestoneApprovedWithdrawals = milestoneWithdrawals
+      .filter((w) => w.status === 'approved')
+      .reduce((sum, w) => sum + w.amount, 0);
+    const availableMilestoneBalance = Math.max(
+      0,
+      +(milestoneRewards - milestonePendingWithdrawals - milestoneApprovedWithdrawals).toFixed(2)
+    );
+
+    const pendingWithdrawalsAmount = referralPendingWithdrawals + milestonePendingWithdrawals;
+    const approvedWithdrawalsAmount = referralApprovedWithdrawals + milestoneApprovedWithdrawals;
 
     const directPartnersCount = Math.max(teamStats.directCount, allDirects.length);
     const unlockedReferralLevels = Math.min(MAX_REFERRAL_PAYOUT_LEVEL, directPartnersCount);
@@ -1533,6 +1554,12 @@ class PersistentDatabase {
       todayEarning,
       unlockedReferralLevels,
       milestoneRewardsClaimed: +milestoneRewards.toFixed(2),
+      referralPendingWithdrawals: +referralPendingWithdrawals.toFixed(2),
+      referralApprovedWithdrawals: +referralApprovedWithdrawals.toFixed(2),
+      availableReferralBonus,
+      milestonePendingWithdrawals: +milestonePendingWithdrawals.toFixed(2),
+      milestoneApprovedWithdrawals: +milestoneApprovedWithdrawals.toFixed(2),
+      availableMilestoneBalance,
       withdrawals,
       pendingWithdrawalsAmount: +pendingWithdrawalsAmount.toFixed(2),
       approvedWithdrawalsAmount: +approvedWithdrawalsAmount.toFixed(2),

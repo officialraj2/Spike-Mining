@@ -178,6 +178,12 @@ export interface ReferralStatsData {
   todayEarning?: number;
   unlockedReferralLevels?: number;
   milestoneRewardsClaimed?: number;
+  referralPendingWithdrawals?: number;
+  referralApprovedWithdrawals?: number;
+  availableReferralBonus?: number;
+  milestonePendingWithdrawals?: number;
+  milestoneApprovedWithdrawals?: number;
+  availableMilestoneBalance?: number;
   levelCounts?: Record<number, number>;
   activeLevelCounts?: Record<number, number>;
   referrals: ReferralItem[];
