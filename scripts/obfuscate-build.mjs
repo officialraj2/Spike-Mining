@@ -20,6 +20,9 @@ for (const file of files) {
 
   const fullPath = path.join(distAssetsDir, file);
   const code = fs.readFileSync(fullPath, 'utf8');
+  if (code.includes('/*spike-obf*/')) {
+    continue;
+  }
 
   const result = JavaScriptObfuscator.obfuscate(code, {
     compact: true,
@@ -32,20 +35,14 @@ for (const file of files) {
     numbersToExpressions: false,
     renameGlobals: false,
     selfDefending: false,
-    simplify: true,
+    simplify: false,
     splitStrings: false,
-    stringArray: true,
-    stringArrayCallsTransform: false,
-    stringArrayEncoding: [],
-    stringArrayIndexShift: true,
-    stringArrayRotate: true,
-    stringArrayShuffle: true,
-    stringArrayWrappersCount: 0,
+    stringArray: false,
     transformObjectKeys: false,
     unicodeEscapeSequence: false,
   });
 
-  fs.writeFileSync(fullPath, result.getObfuscatedCode(), 'utf8');
+  fs.writeFileSync(fullPath, `/*spike-obf*/${result.getObfuscatedCode()}`, 'utf8');
   obfuscatedCount++;
 }
 
