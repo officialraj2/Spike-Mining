@@ -1374,7 +1374,7 @@ app.post('/api/admin/treasury/update-address', requireAdminSignature, (req: Requ
   }
 });
 
-app.post('/api/treasury/deposit', (req: Request, res: Response) => {
+app.post('/api/treasury/deposit', async (req: Request, res: Response) => {
   try {
     const { userAddress, amount = 20, txHash } = req.body || {};
     const parsedAmount = Number(amount);
@@ -1383,6 +1383,8 @@ app.post('/api/treasury/deposit', (req: Request, res: Response) => {
       return;
     }
     const effectiveAddress = userAddress || '0x71C8a914B97e889F12A0987cB32456Fa12349A2';
+    // Ensure latest cross-device referral edges from Firestore are loaded before distributing the 8-level pool
+    await syncReferralsForUser(db, effectiveAddress).catch(() => {});
     const result = db.processTreasuryDeposit(effectiveAddress, parsedAmount, txHash) as any;
     if (result.success) {
       if (result.user) {

@@ -126,7 +126,7 @@ export const ReferralsView: React.FC<ReferralsViewProps> = ({
     // Resilient Firestore query: ensure all direct & downline partners from Firestore are seamlessly accounted for
     try {
       const fsData = await getReferralsFromFirestore(walletAddress);
-      if (fsData && (fsData.directPartners > 0 || fsData.downlinePartners > 0)) {
+      if (fsData && (fsData.directPartners > 0 || fsData.downlinePartners > 0 || fsData.referralBonusTotal > 0 || fsData.milestoneRewardsClaimed > 0)) {
         if (!baseStats) {
           baseStats = {
             address: walletAddress,
@@ -136,7 +136,13 @@ export const ReferralsView: React.FC<ReferralsViewProps> = ({
             activeDirectPartners: fsData.activeDirectPartners || 0,
             activeDownlinePartners: fsData.activeDownlinePartners || 0,
             activeTotalPartners: fsData.activeTotalPartners || 0,
-            totalCommissions: 0,
+            totalCommissions: +((fsData.referralBonusTotal || 0) + (fsData.milestoneRewardsClaimed || 0)).toFixed(2),
+            referralBonusTotal: fsData.referralBonusTotal || 0,
+            todayReferralBonus: fsData.todayReferralBonus || 0,
+            todayMilestoneBonus: fsData.todayMilestoneBonus || 0,
+            todayEarning: fsData.todayEarning || 0,
+            unlockedReferralLevels: fsData.unlockedReferralLevels || Math.min(8, fsData.directPartners),
+            milestoneRewardsClaimed: fsData.milestoneRewardsClaimed || 0,
             levelCounts: fsData.levelCounts,
             activeLevelCounts: fsData.activeLevelCounts,
             referrals: fsData.referrals.map((r, i) => ({
@@ -159,6 +165,12 @@ export const ReferralsView: React.FC<ReferralsViewProps> = ({
           baseStats.directPartners = directCount;
           baseStats.downlinePartners = downlineCount;
           baseStats.totalPartners = totalCount;
+          baseStats.referralBonusTotal = Math.max(baseStats.referralBonusTotal || 0, fsData.referralBonusTotal || 0);
+          baseStats.todayReferralBonus = Math.max(baseStats.todayReferralBonus || 0, fsData.todayReferralBonus || 0);
+          baseStats.todayMilestoneBonus = Math.max(baseStats.todayMilestoneBonus || 0, fsData.todayMilestoneBonus || 0);
+          baseStats.todayEarning = Math.max(baseStats.todayEarning || 0, fsData.todayEarning || 0);
+          baseStats.unlockedReferralLevels = Math.max(baseStats.unlockedReferralLevels || 0, fsData.unlockedReferralLevels || Math.min(8, directCount));
+          baseStats.milestoneRewardsClaimed = Math.max(baseStats.milestoneRewardsClaimed || 0, fsData.milestoneRewardsClaimed || 0);
           baseStats.activeDirectPartners = typeof baseStats.activeDirectPartners === 'number' ? baseStats.activeDirectPartners : (fsData.activeDirectPartners || 0);
           baseStats.activeDownlinePartners = typeof baseStats.activeDownlinePartners === 'number' ? baseStats.activeDownlinePartners : (fsData.activeDownlinePartners || 0);
           baseStats.activeTotalPartners = (baseStats.activeDirectPartners || 0) + (baseStats.activeDownlinePartners || 0);

@@ -462,6 +462,29 @@ export async function syncReferralsForUser(dbInstance: any, walletAddress: strin
       });
     }
 
+    // 3. Sync referral_bonus & milestone_reward transactions created directly from client/static hosting
+    const bonusSnap = await getDocs(
+      query(collection(firestore, 'transactions'), where('type', 'in', ['referral_bonus', 'milestone_reward']))
+    ).catch(() => null);
+    if (bonusSnap && !bonusSnap.empty) {
+      bonusSnap.forEach((d) => {
+        const data = d.data() || {};
+        const txId = data.id || d.id;
+        if (!txId) return;
+        const exists = (dbInstance.data.transactions || []).some(
+          (t: any) => t.id === txId || (data.txHash && t.txHash === data.txHash)
+        );
+        if (!exists) {
+          dbInstance.data.transactions.push({
+            ...data,
+            id: txId,
+            userAddress: String(data.userAddress || '').trim(),
+          });
+          updatedCount++;
+        }
+      });
+    }
+
     if (updatedCount > 0) {
       dbInstance.save();
     }

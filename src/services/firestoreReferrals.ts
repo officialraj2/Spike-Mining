@@ -13,6 +13,19 @@ export interface FirestoreReferralRecord {
 export const MASTER_WALLET = '0x3471e07c4d2f7e11c155760a7b386e616b5c3715'.toLowerCase();
 export const MASTER_REFERRAL_CODE = 'SPK-3471E0';
 
+export const REFERRAL_POOL_PORTION_USDT = 10.0;
+export const MAX_REFERRAL_PAYOUT_LEVEL = 8;
+export const REFERRAL_LEVEL_PAYOUTS_USDT: Record<number, number> = {
+  1: 5.0,
+  2: 2.0,
+  3: 1.0,
+  4: 0.5,
+  5: 0.5,
+  6: 0.25,
+  7: 0.25,
+  8: 0.5,
+};
+
 export const BASELINE_MASTER_DIRECTS: Array<{ refereeAddress: string; timestamp: string }> = [];
 
 /**
@@ -310,6 +323,259 @@ export interface FirestoreReferralTreeStats {
   levelCounts: Record<number, number>;
   activeLevelCounts: Record<number, number>;
   referrals: ResolvedReferralItem[];
+  referralBonusTotal: number;
+  todayReferralBonus: number;
+  todayMilestoneBonus: number;
+  todayEarning: number;
+  unlockedReferralLevels: number;
+  milestoneRewardsClaimed: number;
+}
+
+/**
+ * Fallback 8-level $10 referral pool distributor executed directly against Cloud Firestore
+ * when static hosting cannot reach POST /api/treasury/deposit.
+ * Strictly enforces:
+ * - Exact $10 split (L1:$5, L2:$2, L3:$1, L4:$0.50, L5:$0.50, L6:$0.25, L7:$0.25, L8:$0.50)
+ * - 1:1 direct-referral unlock rule (Level L requires >= L direct referrals)
+ * - Idempotency via users/{activator}.referralPoolDistributed and deterministic tx doc IDs
+ * - Remainder routed to Protocol Treasury Pool (settings/global.treasuryBalanceUsdt)
+ */
+export async function distributeReferralPoolInFirestore(
+  activatorAddress: string,
+  txHash?: string
+): Promise<{
+  success: boolean;
+  alreadyDistributed?: boolean;
+  distributedTotal: number;
+  treasuryRemainder: number;
+}> {
+  if (!activatorAddress || !/^0x[a-fA-F0-9]{40}$/.test(activatorAddress.trim())) {
+    return { success: false, distributedTotal: 0, treasuryRemainder: 0 };
+  }
+
+  const normActivator = activatorAddress.toLowerCase().trim();
+  const cleanHash =
+    txHash && txHash.startsWith('0x')
+      ? txHash
+      : `0x${Array.from({ length: 64 }, () => Math.floor(Math.random() * 16).toString(16)).join('')}`;
+  const nowIso = new Date().toISOString();
+
+  try {
+    // 1. Idempotency check on activator user doc
+    const activatorUserRef = doc(db, 'users', normActivator);
+    const activatorSnap = await getDoc(activatorUserRef).catch(() => null);
+    const activatorData = activatorSnap && activatorSnap.exists() ? (activatorSnap.data() as any) : null;
+    if (activatorData?.referralPoolDistributed === true) {
+      return { success: true, alreadyDistributed: true, distributedTotal: 0, treasuryRemainder: 0 };
+    }
+
+    // Also guard via deterministic L1 tx or deposit doc lookup
+    const activatorTag = normActivator.slice(2, 12);
+    const safeCleanId = (id: string) => id.replace(/[^a-zA-Z0-9_\-.]/g, '_').slice(0, 64);
+
+    // 2. Load users & referrals once to resolve upline chain and exact direct counts
+    const [refSnap, userSnap] = await Promise.all([
+      getDocs(collection(db, 'referrals')).catch(() => null),
+      getDocs(collection(db, 'users')).catch(() => null),
+    ]);
+
+    const userMap = new Map<string, any>();
+    const codeToAddr = new Map<string, string>();
+    userSnap?.forEach((d) => {
+      const data = d.data() as any;
+      const addr = String(data.address || d.id || '').toLowerCase().trim();
+      if (!addr || !addr.startsWith('0x')) return;
+      userMap.set(addr, { ...data, address: addr });
+      const code = String(data.referralCode || `SPK-${addr.slice(2, 8).toUpperCase()}`).toLowerCase();
+      codeToAddr.set(code, addr);
+      codeToAddr.set(addr.slice(2, 8), addr);
+    });
+
+    const refByChild = new Map<string, string>();
+    const directsByParent = new Map<string, Set<string>>();
+    const registerEdge = (parentRaw: string, childRaw: string) => {
+      const child = String(childRaw || '').toLowerCase().trim();
+      const parentClean = String(parentRaw || '').toLowerCase().trim();
+      if (!child || !parentClean || child === parentClean) return;
+      let parent = parentClean;
+      if (!parent.startsWith('0x') || parent.length < 42) {
+        const rawCode = parent.replace(/^(spike-|spk-)/i, '');
+        parent = codeToAddr.get(parent) || codeToAddr.get(rawCode) || parent;
+      }
+      if (!refByChild.has(child)) {
+        refByChild.set(child, parent);
+      }
+      if (!directsByParent.has(parent)) {
+        directsByParent.set(parent, new Set<string>());
+      }
+      directsByParent.get(parent)!.add(child);
+    };
+
+    refSnap?.forEach((d) => {
+      const data = d.data() as any;
+      registerEdge(data.referrerAddress || data.referrer || data.referralCode || '', data.refereeAddress || data.address || d.id.replace(/^ref_/, ''));
+    });
+    userMap.forEach((uData, addr) => {
+      if (uData.referredBy) {
+        registerEdge(uData.referredBy, addr);
+      }
+    });
+
+    const resolveAddr = (input: string | null | undefined): string | null => {
+      if (!input) return null;
+      const clean = String(input).toLowerCase().trim();
+      if (clean.startsWith('0x') && clean.length === 42) return clean;
+      const rawCode = clean.replace(/^(spike-|spk-)/i, '');
+      return codeToAddr.get(clean) || codeToAddr.get(rawCode) || null;
+    };
+
+    // 3. Record deposit transaction doc (schema-compliant with isValidRewardTransaction)
+    const depTxId = safeCleanId(`dep_${activatorTag}_${cleanHash.slice(2, 10)}`);
+    await setDoc(
+      doc(db, 'transactions', depTxId),
+      {
+        id: depTxId,
+        userAddress: normActivator,
+        txHash: cleanHash,
+        type: 'deposit',
+        amount: 20,
+        currency: 'USDT',
+        status: 'Confirmed',
+        details: 'Protocol Entry Fee ($20.00 USDT): $10.00 Mining Activation + $10.00 8-Level Referral Pool.',
+        timestamp: nowIso,
+      },
+      { merge: true }
+    ).catch(() => {});
+
+    // 4. Walk up to 8 upline levels and distribute $10 pool
+    const visited = new Set<string>([normActivator]);
+    let currentRefInput: string | null = activatorData?.referredBy || refByChild.get(normActivator) || null;
+    let distributedTotal = 0;
+    let treasuryRemainder = 0;
+
+    for (let lvl = 1; lvl <= MAX_REFERRAL_PAYOUT_LEVEL; lvl++) {
+      const levelAmount = REFERRAL_LEVEL_PAYOUTS_USDT[lvl] || 0;
+      if (levelAmount <= 0) continue;
+
+      const uplineAddr = resolveAddr(currentRefInput);
+      if (!uplineAddr || visited.has(uplineAddr)) {
+        treasuryRemainder = +(treasuryRemainder + levelAmount).toFixed(2);
+        currentRefInput = null;
+        continue;
+      }
+
+      visited.add(uplineAddr);
+      const uplineDirectCount = directsByParent.get(uplineAddr)?.size || 0;
+      const effectiveDirects = lvl === 1 ? Math.max(uplineDirectCount, 1) : uplineDirectCount;
+      const uplineData = userMap.get(uplineAddr);
+
+      if (effectiveDirects >= lvl) {
+        const bonusTxId = safeCleanId(`refbonus_${activatorTag}_L${lvl}`);
+        const bonusTxSnap = await getDoc(doc(db, 'transactions', bonusTxId)).catch(() => null);
+        if (!bonusTxSnap || !bonusTxSnap.exists()) {
+          await setDoc(
+            doc(db, 'transactions', bonusTxId),
+            {
+              id: bonusTxId,
+              userAddress: uplineAddr,
+              txHash: `${cleanHash.slice(0, 58)}-L${lvl}`,
+              type: 'referral_bonus',
+              amount: levelAmount,
+              currency: 'USDT',
+              status: 'Confirmed',
+              details: `Level ${lvl} Referral Bonus (+$${levelAmount.toFixed(2)} USDT) from ${normActivator} (${effectiveDirects} directs unlocked L1-L${Math.min(MAX_REFERRAL_PAYOUT_LEVEL, effectiveDirects)})`,
+              timestamp: nowIso,
+            },
+            { merge: true }
+          );
+
+          // Safely update upline balanceUsdt preserving immutable role/status/address
+          if (uplineData && typeof uplineData.role === 'string' && typeof uplineData.status === 'string') {
+            const nextBal = +((Number(uplineData.balanceUsdt) || 0) + levelAmount).toFixed(2);
+            await setDoc(
+              doc(db, 'users', uplineAddr),
+              {
+                address: uplineData.address || uplineAddr,
+                balanceUsdt: nextBal,
+                role: uplineData.role,
+                status: uplineData.status,
+                lastActive: nowIso,
+              },
+              { merge: true }
+            ).catch(() => {});
+          }
+
+          // Update Level 1 direct referral edge commissionUsdt
+          if (lvl === 1) {
+            const cleanRefId = `ref_${normActivator.replace(/[^a-zA-Z0-9]/g, '')}`;
+            const edgeSnap = await getDoc(doc(db, 'referrals', cleanRefId)).catch(() => null);
+            if (edgeSnap && edgeSnap.exists()) {
+              const eData = edgeSnap.data() as any;
+              await setDoc(
+                doc(db, 'referrals', cleanRefId),
+                {
+                  id: eData.id || cleanRefId,
+                  referrerAddress: eData.referrerAddress || uplineAddr,
+                  refereeAddress: eData.refereeAddress || normActivator,
+                  tier: Number(eData.tier) || 1,
+                  commissionUsdt: +((Number(eData.commissionUsdt) || 0) + levelAmount).toFixed(2),
+                },
+                { merge: true }
+              ).catch(() => {});
+            }
+          }
+
+          distributedTotal = +(distributedTotal + levelAmount).toFixed(2);
+        }
+      } else {
+        treasuryRemainder = +(treasuryRemainder + levelAmount).toFixed(2);
+      }
+
+      currentRefInput = uplineData?.referredBy || refByChild.get(uplineAddr) || null;
+    }
+
+    // 5. Route locked/missing remainder to Protocol Treasury Pool safely (rule-compliant)
+    if (treasuryRemainder > 0) {
+      const settingsRef = doc(db, 'settings', 'global');
+      const settingsSnap = await getDoc(settingsRef).catch(() => null);
+      if (settingsSnap && settingsSnap.exists()) {
+        const sData = settingsSnap.data() as any;
+        if (typeof sData.maintenanceMode === 'boolean') {
+          const curTreasury = typeof sData.treasuryBalanceUsdt === 'number' ? sData.treasuryBalanceUsdt : 0;
+          await setDoc(
+            settingsRef,
+            {
+              maintenanceMode: sData.maintenanceMode,
+              treasuryBalanceUsdt: +(curTreasury + treasuryRemainder).toFixed(2),
+              updatedAt: nowIso,
+            },
+            { merge: true }
+          ).catch(() => {});
+        }
+      }
+    }
+
+    // 6. Mark activator as distributed (preserving role/status/address)
+    await setDoc(
+      activatorUserRef,
+      {
+        address: activatorData?.address || normActivator,
+        balanceUsdt: typeof activatorData?.balanceUsdt === 'number' ? activatorData.balanceUsdt : 0,
+        role: activatorData?.role || 'user',
+        status: activatorData?.status || 'active',
+        hasDepositedTreasury: true,
+        hasActivatedMining: true,
+        referralPoolDistributed: true,
+        lastActive: nowIso,
+      },
+      { merge: true }
+    ).catch(() => {});
+
+    return { success: true, distributedTotal, treasuryRemainder };
+  } catch (err) {
+    console.warn('[Firestore Referral Pool Distribute Notice]:', err);
+    return { success: false, distributedTotal: 0, treasuryRemainder: 0 };
+  }
 }
 
 /**
@@ -318,6 +584,7 @@ export interface FirestoreReferralTreeStats {
  * 1. Direct partner joins count in directPartners (Tier 1).
  * 2. Downline partner joins count in downlinePartners (Tier 2 through Tier 9).
  * 3. Only partners who have activated their mining rings qualify for milestone unlocks and activeLevelCounts.
+ * 4. Also computes referralBonusTotal, todayReferralBonus, todayMilestoneBonus, and todayEarning from Firestore.
  */
 export async function getReferralsFromFirestore(walletAddress: string): Promise<FirestoreReferralTreeStats> {
   const emptyStats: FirestoreReferralTreeStats = {
@@ -330,6 +597,12 @@ export async function getReferralsFromFirestore(walletAddress: string): Promise<
     levelCounts: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0 },
     activeLevelCounts: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0 },
     referrals: [],
+    referralBonusTotal: 0,
+    todayReferralBonus: 0,
+    todayMilestoneBonus: 0,
+    todayEarning: 0,
+    unlockedReferralLevels: 0,
+    milestoneRewardsClaimed: 0,
   };
 
   try {
@@ -394,15 +667,20 @@ export async function getReferralsFromFirestore(walletAddress: string): Promise<
       console.warn('[Firestore referrals collection fetch notice]:', e);
     }
 
-    // Fetch all records from 'users' collection to capture referredBy links
+    // Fetch all records from 'users' collection once (captures both referredBy links and active mining status)
+    const activeMinersSet = new Set<string>();
     try {
       const userSnap = await getDocs(collection(db, 'users'));
       userSnap.forEach((d) => {
         const uData = d.data() as any;
         const refereeAddr = (uData.address || d.id || '').trim();
         const refAddr = (uData.referredBy || '').trim();
-        if (refAddr && refereeAddr && refAddr.toLowerCase() !== refereeAddr.toLowerCase()) {
-          const key = `ref_${refereeAddr.toLowerCase()}`;
+        const addrNorm = refereeAddr.toLowerCase();
+        if (addrNorm && (uData.hasActivatedMining || uData.hasDepositedTreasury || (uData.miningCycleStartTime && Number(uData.miningCycleStartTime) > 0))) {
+          activeMinersSet.add(addrNorm);
+        }
+        if (refAddr && refereeAddr && refAddr.toLowerCase() !== addrNorm) {
+          const key = `ref_${addrNorm}`;
           if (!edgeMap.has(key)) {
             const time = uData.createdAt || uData.lastActive || new Date().toISOString();
             edgeMap.set(key, {
@@ -434,19 +712,6 @@ export async function getReferralsFromFirestore(walletAddress: string): Promise<
       if (targetAddr.length >= 10 && r.includes(targetAddr.slice(2, 8))) return true;
       return false;
     };
-
-    // Fetch active mining indicators from Firestore (users who have hasActivatedMining, or active mining sessions)
-    const activeMinersSet = new Set<string>();
-    try {
-      const userSnap = await getDocs(collection(db, 'users'));
-      userSnap.forEach((d) => {
-        const uData = d.data() as any;
-        const addr = (uData.address || d.id || '').toLowerCase().trim();
-        if (addr && (uData.hasActivatedMining || uData.hasDepositedTreasury || (uData.miningCycleStartTime && Number(uData.miningCycleStartTime) > 0))) {
-          activeMinersSet.add(addr);
-        }
-      });
-    } catch {}
 
     try {
       const sessSnap = await getDocs(collection(db, 'mining_sessions'));
@@ -567,6 +832,41 @@ export async function getReferralsFromFirestore(walletAddress: string): Promise<
       return timeB - timeA; // Newest joins at the top (datewise descending)
     });
 
+    // Query only referral_bonus & milestone_reward transactions (avoids reading claim history)
+    const todayIso = new Date().toISOString().slice(0, 10);
+    let referralBonusFromTx = 0;
+    let todayReferralBonus = 0;
+    let milestoneRewardsClaimed = 0;
+    let todayMilestoneBonus = 0;
+    try {
+      const bonusSnap = await getDocs(
+        query(collection(db, 'transactions'), where('type', 'in', ['referral_bonus', 'milestone_reward']))
+      );
+      bonusSnap.forEach((d) => {
+        const t = d.data() as any;
+        const txUser = String(t.userAddress || '').toLowerCase().trim();
+        const amt = Number(t.amount) || 0;
+        if (txUser !== norm || amt <= 0 || t.status === 'Rejected') return;
+        const isToday = String(t.timestamp || '').slice(0, 10) === todayIso;
+        if (t.type === 'referral_bonus') {
+          referralBonusFromTx += amt;
+          if (isToday) todayReferralBonus += amt;
+        } else if (t.type === 'milestone_reward') {
+          milestoneRewardsClaimed += amt;
+          if (isToday) todayMilestoneBonus += amt;
+        }
+      });
+    } catch (txErr) {
+      console.warn('[Firestore bonus tx fetch notice]:', txErr);
+    }
+
+    const edgeCommTotal = referrals
+      .filter((r) => r.tier === 1)
+      .reduce((sum, r) => sum + (Number(r.commissionUsdt) || 0), 0);
+    const referralBonusTotal = +Math.max(edgeCommTotal, referralBonusFromTx).toFixed(2);
+    const todayEarning = +(todayReferralBonus + todayMilestoneBonus).toFixed(2);
+    const unlockedReferralLevels = Math.min(MAX_REFERRAL_PAYOUT_LEVEL, directPartners);
+
     return {
       directPartners,
       downlinePartners,
@@ -577,6 +877,12 @@ export async function getReferralsFromFirestore(walletAddress: string): Promise<
       levelCounts,
       activeLevelCounts,
       referrals,
+      referralBonusTotal,
+      todayReferralBonus: +todayReferralBonus.toFixed(2),
+      todayMilestoneBonus: +todayMilestoneBonus.toFixed(2),
+      todayEarning,
+      unlockedReferralLevels,
+      milestoneRewardsClaimed: +milestoneRewardsClaimed.toFixed(2),
     };
   } catch (err: any) {
     console.warn('[Firestore Referral Stats Handled]:', err?.message || err);

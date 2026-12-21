@@ -7,7 +7,7 @@ interface DepositUsdtModalProps {
   onClose: () => void;
   walletAddress: string;
   walletBalance: number;
-  onDepositSuccess: (newBalance: number, txHash: string) => void;
+  onDepositSuccess: (newBalance: number, txHash: string, serverDistributed?: boolean) => void;
 }
 
 export const OFFICIAL_PROTOCOL_WALLET = '0xD833e2f6fC850cFe3B39F49e34F9231f0AB2b6bF';
@@ -311,8 +311,9 @@ export const DepositUsdtModal: React.FC<DepositUsdtModalProps> = ({
 
     try {
       const activeUserAddress = walletAddress || '0x71C8a914B97e889F12A0987cB32456Fa12349A2';
-      let updatedBalance = Math.max(0, +(walletBalance - 10).toFixed(2));
+      let updatedBalance = Math.max(0, +(walletBalance - 20).toFixed(2));
       let isVerified = false;
+      let serverDistributed = false;
 
       try {
         const res = await fetch('/api/treasury/deposit', {
@@ -332,6 +333,9 @@ export const DepositUsdtModal: React.FC<DepositUsdtModalProps> = ({
             const data = JSON.parse(rawText);
             if (data && data.success) {
               isVerified = true;
+              if (data.referralDistribution?.success) {
+                serverDistributed = true;
+              }
               if (typeof data.remainingUserUsdt === 'number') {
                 updatedBalance = data.remainingUserUsdt;
               }
@@ -365,8 +369,8 @@ export const DepositUsdtModal: React.FC<DepositUsdtModalProps> = ({
         blockNumber: blockNum,
       });
 
-      // Update parent balance & state
-      onDepositSuccess(updatedBalance, hash);
+      // Update parent balance & state (trigger Firestore referral pool fallback only if server didn't distribute)
+      onDepositSuccess(updatedBalance, hash, serverDistributed);
     } catch (err: any) {
       setErrorMsg(err?.message || 'Transaction hash verification failed.');
       setVerificationStage(0);

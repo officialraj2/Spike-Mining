@@ -16,7 +16,7 @@ import { Toast } from './components/Toast';
 import { BlockchainBackground } from './components/BlockchainBackground';
 import { ChristmasDashboardBackground } from './components/ChristmasDashboardBackground';
 import { fetchOnChainBalances } from './services/onchainBalance';
-import { registerReferralInFirestore, getReferralsFromFirestore, isUserAlreadyBonded } from './services/firestoreReferrals';
+import { registerReferralInFirestore, getReferralsFromFirestore, isUserAlreadyBonded, distributeReferralPoolInFirestore } from './services/firestoreReferrals';
 import { persistMiningStart, fetchActiveMiningSession } from './services/miningSessionSync';
 import { getRealActiveAccount, requestWeb3Connection, subscribeToWeb3AccountChanges } from './services/web3WalletSync';
 import { AiMiningAssistant } from './components/AiMiningAssistant';
@@ -1047,7 +1047,7 @@ export default function App() {
       // Live sync direct & downline team partners from Cloud Firestore (works on static hosting & VPS)
       getReferralsFromFirestore(norm)
         .then((fsData) => {
-          if (fsData && (fsData.directPartners > 0 || fsData.downlinePartners > 0)) {
+          if (fsData && (fsData.directPartners > 0 || fsData.downlinePartners > 0 || fsData.referralBonusTotal > 0 || fsData.milestoneRewardsClaimed > 0)) {
             setReferralStats((prev: any) => ({
               ...prev,
               directPartners: Math.max(prev?.directPartners || 0, fsData.directPartners),
@@ -1055,6 +1055,12 @@ export default function App() {
               totalPartners: Math.max(prev?.totalPartners || 0, fsData.totalPartners),
               levelCounts: fsData.levelCounts || prev?.levelCounts,
               referrals: fsData.referrals,
+              referralBonusTotal: Math.max(prev?.referralBonusTotal || 0, fsData.referralBonusTotal || 0),
+              todayReferralBonus: Math.max(prev?.todayReferralBonus || 0, fsData.todayReferralBonus || 0),
+              todayMilestoneBonus: Math.max(prev?.todayMilestoneBonus || 0, fsData.todayMilestoneBonus || 0),
+              todayEarning: Math.max(prev?.todayEarning || 0, fsData.todayEarning || 0),
+              unlockedReferralLevels: Math.max(prev?.unlockedReferralLevels || 0, fsData.unlockedReferralLevels || 0),
+              milestoneRewardsClaimed: Math.max(prev?.milestoneRewardsClaimed || 0, fsData.milestoneRewardsClaimed || 0),
             }));
           }
         })
@@ -1358,7 +1364,13 @@ export default function App() {
                 !prev ||
                 prev.directPartners !== rData.stats.directPartners ||
                 prev.totalPartners !== rData.stats.totalPartners ||
-                (prev.referrals?.length || 0) !== (rData.stats.referrals?.length || 0)
+                (prev.referrals?.length || 0) !== (rData.stats.referrals?.length || 0) ||
+                (prev.referralBonusTotal || 0) !== (rData.stats.referralBonusTotal || 0) ||
+                (prev.todayReferralBonus || 0) !== (rData.stats.todayReferralBonus || 0) ||
+                (prev.todayMilestoneBonus || 0) !== (rData.stats.todayMilestoneBonus || 0) ||
+                (prev.todayEarning || 0) !== (rData.stats.todayEarning || 0) ||
+                (prev.unlockedReferralLevels || 0) !== (rData.stats.unlockedReferralLevels || 0) ||
+                (prev.milestoneRewardsClaimed || 0) !== (rData.stats.milestoneRewardsClaimed || 0)
               ) {
                 return rData.stats;
               }
@@ -1901,7 +1913,7 @@ export default function App() {
     );
   };
 
-  const handleDepositSuccess = (newBalance: number, txHash: string) => {
+  const handleDepositSuccess = (newBalance: number, txHash: string, serverDistributed?: boolean) => {
     if (walletAddress) {
       fetchOnChainBalances(walletAddress).then((b) => {
         setWalletOnchainUsdt(b.usdt);
@@ -1983,6 +1995,11 @@ export default function App() {
         nodeName: activeNode.name,
         treasuryContributionUsdt: 10.0,
       }).catch(() => {});
+
+      // Ensure 8-level $10 referral bonus pool distributes directly via Firestore when static hosting bypasses Express
+      if (!serverDistributed) {
+        distributeReferralPoolInFirestore(walletAddress, txHash).catch(() => {});
+      }
     }
 
     try {
@@ -2090,7 +2107,7 @@ export default function App() {
       .catch(async () => {
         try {
           const fsData = await getReferralsFromFirestore(finalAddress);
-          if (fsData && (fsData.directPartners > 0 || fsData.downlinePartners > 0)) {
+          if (fsData && (fsData.directPartners > 0 || fsData.downlinePartners > 0 || fsData.referralBonusTotal > 0 || fsData.milestoneRewardsClaimed > 0)) {
             setReferralStats((prev: any) => ({
               ...prev,
               directPartners: Math.max(prev?.directPartners || 0, fsData.directPartners),
@@ -2098,6 +2115,12 @@ export default function App() {
               totalPartners: Math.max(prev?.totalPartners || 0, fsData.totalPartners),
               levelCounts: fsData.levelCounts || prev?.levelCounts,
               referrals: fsData.referrals,
+              referralBonusTotal: Math.max(prev?.referralBonusTotal || 0, fsData.referralBonusTotal || 0),
+              todayReferralBonus: Math.max(prev?.todayReferralBonus || 0, fsData.todayReferralBonus || 0),
+              todayMilestoneBonus: Math.max(prev?.todayMilestoneBonus || 0, fsData.todayMilestoneBonus || 0),
+              todayEarning: Math.max(prev?.todayEarning || 0, fsData.todayEarning || 0),
+              unlockedReferralLevels: Math.max(prev?.unlockedReferralLevels || 0, fsData.unlockedReferralLevels || 0),
+              milestoneRewardsClaimed: Math.max(prev?.milestoneRewardsClaimed || 0, fsData.milestoneRewardsClaimed || 0),
             }));
           }
         } catch {}
