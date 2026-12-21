@@ -8,6 +8,7 @@ import {
   CHRISTMAS_SNOW_CARD_CLASS,
   CHRISTMAS_SNOW_SUBCARD_CLASS,
 } from '../ChristmasDashboardBackground';
+import { WelcomeLivePopupModal } from '../modals/WelcomeLivePopupModal';
 
 const BSCSCAN_TOKEN_URL = 'https://bscscan.com/token/0xc213905ac995bCC943c077b7918c8134094A9267';
 export const PANCAKESWAP_PAIR_CONTRACT = '0xdB75fAB72e56492CFE870344D115C57047992F3c';
@@ -91,6 +92,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 }) => {
   const mutedText = christmasThemeEnabled ? 'text-white' : 'text-slate-400';
   const mutedSlate = christmasThemeEnabled ? 'text-white' : 'text-[#94a3b8]';
+  const [showWelcomePopup, setShowWelcomePopup] = useState(true);
 
   // Testnet Engine & Hashrate Auto-Buy States
   const [testnetWallet, setTestnetWallet] = useState<{
@@ -709,6 +711,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   return (
     <div className="flex flex-col w-full space-y-6 md:space-y-8 pb-12">
+      {/* Celebratory Welcome Live Popup shown on entering Dashboard */}
+      <WelcomeLivePopupModal
+        isOpen={showWelcomePopup}
+        onClose={() => setShowWelcomePopup(false)}
+      />
+
       {/* ============================================================
           GOLDEN HAWK (BAAZ) APEX MINING PROTOCOL ENGINE
          ============================================================ */}

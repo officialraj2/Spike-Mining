@@ -706,15 +706,137 @@
   background-size: 40px 40px;
 }
 
+/* ============================================================================
+   WELCOME LIVE POPUP — Sparkling Starbursts, Sheen Sweep & Pop-In Motion
+   ============================================================================ */
+@keyframes welcomeBackdropFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes welcomePopupEnter {
+  0% {
+    opacity: 0;
+    transform: scale(0.84) translateY(18px);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.02) translateY(-2px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes welcomeOuterHalo {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(0.99);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.025);
+  }
+}
+
+@keyframes welcomeSheenSweep {
+  0% {
+    transform: translateX(-140%) skewX(-22deg);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.75;
+  }
+  42% {
+    transform: translateX(480%) skewX(-22deg);
+    opacity: 0;
+  }
+  100% {
+    transform: translateX(480%) skewX(-22deg);
+    opacity: 0;
+  }
+}
+
+@keyframes welcomeSparkleStar {
+  0%, 100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.25) rotate(0deg);
+  }
+  45% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.15) rotate(45deg);
+  }
+  75% {
+    opacity: 0.55;
+    transform: translate(-50%, -50%) scale(0.75) rotate(90deg);
+  }
+}
+
+@keyframes welcomeFloatingSpark {
+  0% {
+    opacity: 0;
+    transform: translateY(0) scale(0.4);
+  }
+  20% {
+    opacity: 1;
+    transform: translateY(-24px) scale(1);
+  }
+  80% {
+    opacity: 0.85;
+    transform: translateY(-130px) scale(0.85);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-175px) scale(0.2);
+  }
+}
+
+.welcome-backdrop-fade {
+  animation: welcomeBackdropFade 0.22s ease-out forwards;
+}
+
+.welcome-popup-enter {
+  animation: welcomePopupEnter 0.36s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.welcome-outer-halo {
+  animation: welcomeOuterHalo 2.8s ease-in-out infinite;
+}
+
+.welcome-sheen-beam {
+  animation: welcomeSheenSweep 4.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.welcome-sparkle-star {
+  animation-name: welcomeSparkleStar;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+.welcome-floating-spark {
+  animation-name: welcomeFloatingSpark;
+  animation-timing-function: ease-out;
+  animation-iteration-count: infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .why-heading-light,
   .why-subheading-light,
   .why-panel-enter,
   .why-beam-glide,
   .why-packet-travel,
-  .why-halo-drift {
+  .why-halo-drift,
+  .welcome-backdrop-fade,
+  .welcome-popup-enter,
+  .welcome-outer-halo,
+  .welcome-sheen-beam,
+  .welcome-sparkle-star,
+  .welcome-floating-spark {
     animation: none !important;
   }
 }
-
-
