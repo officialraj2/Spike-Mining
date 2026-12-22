@@ -149,122 +149,72 @@ export const Header: React.FC<HeaderProps> = ({
 
         {/* ===============================================================
             CENTER NAVIGATION:
-            1. If Not Logged In OR on Home Page: Shows the 4 Home Menu items!
-            2. If Logged In AND inside the App: Shows Dashboard, Mining, Staking, Referrals!
+            Shown only on the public Home landing page (when left Sidebar is hidden).
+            Inside the logged-in app, navigation lives cleanly in the left Sidebar.
            =============================================================== */}
-        <nav className="hidden lg:flex items-center gap-1 bg-[#0d1d2c]/90 px-1.5 py-1 rounded-2xl border border-cyan-500/30 shadow-inner shrink-0 animate-box-glow-cyan">
-          {!isWalletConnected ? (
-            /* 4 Home Menu Items for Public Visitors */
-            <>
-              <button
-                onClick={() => handleHomeSectionClick('hero')}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-headline font-semibold flex items-center gap-1.5 transition-all ${
-                  activeTab === 'home' && activeSection === 'hero'
-                    ? 'bg-[#1c2b3b] text-[#00F0FF] shadow-[0_0_12px_rgba(0,240,255,0.25)] border border-[#00F0FF]/30'
-                    : 'text-[#94a3b8] hover:text-white hover:bg-[#122130]'
-                }`}
-              >
-                <span className="material-symbols-outlined text-[16px]">home</span>
-                <span>Home</span>
-              </button>
+        {(!isWalletConnected || activeTab === 'home') && (
+          <nav className="hidden lg:flex items-center gap-1 bg-[#0d1d2c]/90 px-1.5 py-1 rounded-2xl border border-cyan-500/30 shadow-inner shrink-0 animate-box-glow-cyan">
+            <button
+              onClick={() => handleHomeSectionClick('hero')}
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-headline font-semibold flex items-center gap-1.5 transition-all ${
+                activeTab === 'home' && activeSection === 'hero'
+                  ? 'bg-[#1c2b3b] text-[#00F0FF] shadow-[0_0_12px_rgba(0,240,255,0.25)] border border-[#00F0FF]/30'
+                  : 'text-[#94a3b8] hover:text-white hover:bg-[#122130]'
+              }`}
+            >
+              <span className="material-symbols-outlined text-[16px]">home</span>
+              <span>Home</span>
+            </button>
 
-              <button
-                onClick={() => handleHomeSectionClick('why-spike')}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-headline font-semibold flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 ${
-                  activeTab === 'home' && activeSection === 'why-spike'
-                    ? 'bg-[#1c2b3b] text-[#D4AF37] shadow-[0_0_12px_rgba(212,175,55,0.25)] border border-[#D4AF37]/40'
-                    : 'text-[#d4e4fa] hover:text-[#D4AF37] hover:bg-[#122130]'
-                }`}
-              >
-                <span className="material-symbols-outlined text-[16px]">architecture</span>
-                <span>Why SPIKE</span>
-              </button>
+            <button
+              onClick={() => handleHomeSectionClick('why-spike')}
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-headline font-semibold flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 ${
+                activeTab === 'home' && activeSection === 'why-spike'
+                  ? 'bg-[#1c2b3b] text-[#D4AF37] shadow-[0_0_12px_rgba(212,175,55,0.25)] border border-[#D4AF37]/40'
+                  : 'text-[#d4e4fa] hover:text-[#D4AF37] hover:bg-[#122130]'
+              }`}
+            >
+              <span className="material-symbols-outlined text-[16px]">architecture</span>
+              <span>Why SPIKE</span>
+            </button>
 
-              <button
-                onClick={() => handleHomeSectionClick('features')}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-headline font-semibold flex items-center gap-1.5 transition-all ${
-                  activeTab === 'home' && activeSection === 'features'
-                    ? 'bg-[#1c2b3b] text-[#00F0FF] shadow-[0_0_12px_rgba(0,240,255,0.25)] border border-[#00F0FF]/30'
-                    : 'text-[#94a3b8] hover:text-white hover:bg-[#122130]'
-                }`}
-              >
-                <span className="material-symbols-outlined text-[16px]">bolt</span>
-                <span>Features</span>
-              </button>
+            <button
+              onClick={() => handleHomeSectionClick('features')}
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-headline font-semibold flex items-center gap-1.5 transition-all ${
+                activeTab === 'home' && activeSection === 'features'
+                  ? 'bg-[#1c2b3b] text-[#00F0FF] shadow-[0_0_12px_rgba(0,240,255,0.25)] border border-[#00F0FF]/30'
+                  : 'text-[#94a3b8] hover:text-white hover:bg-[#122130]'
+              }`}
+            >
+              <span className="material-symbols-outlined text-[16px]">bolt</span>
+              <span>Features</span>
+            </button>
 
-              <button
-                onClick={() => handleHomeSectionClick('calculator')}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-headline font-semibold flex items-center gap-1.5 transition-all ${
-                  activeTab === 'home' && activeSection === 'calculator'
-                    ? 'bg-[#1c2b3b] text-[#00F0FF] shadow-[0_0_12px_rgba(0,240,255,0.25)] border border-[#00F0FF]/30'
-                    : 'text-[#94a3b8] hover:text-white hover:bg-[#122130]'
-                }`}
-              >
-                <span className="material-symbols-outlined text-[16px]">calculate</span>
-                <span>Tokenomics &amp; Yield</span>
-              </button>
+            <button
+              onClick={() => handleHomeSectionClick('calculator')}
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-headline font-semibold flex items-center gap-1.5 transition-all ${
+                activeTab === 'home' && activeSection === 'calculator'
+                  ? 'bg-[#1c2b3b] text-[#00F0FF] shadow-[0_0_12px_rgba(0,240,255,0.25)] border border-[#00F0FF]/30'
+                  : 'text-[#94a3b8] hover:text-white hover:bg-[#122130]'
+              }`}
+            >
+              <span className="material-symbols-outlined text-[16px]">calculate</span>
+              <span>Tokenomics &amp; Yield</span>
+            </button>
 
-              <button
-                onClick={() => handleHomeSectionClick('security')}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-headline font-semibold flex items-center gap-1.5 transition-all ${
-                  activeTab === 'home' && activeSection === 'security'
-                    ? 'bg-[#1c2b3b] text-[#00F0FF] shadow-[0_0_12px_rgba(0,240,255,0.25)] border border-[#00F0FF]/30'
-                    : 'text-[#94a3b8] hover:text-white hover:bg-[#122130]'
-                }`}
-              >
-                <span className="material-symbols-outlined text-[16px]">verified_user</span>
-                <span>Security &amp; Audit</span>
-              </button>
-            </>
-          ) : (
-            /* Logged-In Application Menu: Dashboard, Mining, Referral system, Staking */
-            <>
-              {([
-                { id: 'dashboard' as TabType, label: 'Dashboard', icon: 'dashboard' },
-                { id: 'mining-nodes' as TabType, label: 'Mining Nodes', icon: 'dns' },
-                { id: 'referrals' as TabType, label: 'Referrals', icon: 'groups' },
-                { id: 'withdraw-history' as TabType, label: 'Withdrawal System', icon: 'receipt_long' },
-                { id: 'swap' as TabType, label: 'DEX Swap', icon: 'swap_horiz' },
-                { id: 'why-spike' as TabType, label: 'Why SPIKE', icon: 'architecture' },
-                { id: 'roadmap' as TabType, label: 'Roadmap', icon: 'alt_route' },
-              ] as { id: TabType; label: string; icon: string; badge?: string; hot?: boolean }[]).map((item) => {
-                const isActive = activeTab === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    onClick={() => {
-                      if (item.id === 'swap') {
-                        if (onOpenSwapModal) {
-                          onOpenSwapModal();
-                        } else {
-                          onTabChange('swap');
-                        }
-                      } else {
-                        onTabChange(item.id);
-                      }
-                    }}
-                    className={`px-3.5 py-1.5 rounded-xl text-xs font-headline font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
-                      isActive
-                        ? 'bg-[#1c2b3b] text-[#00F0FF] shadow-[0_0_12px_rgba(0,240,255,0.25)] border border-[#00F0FF]/30'
-                        : 'text-[#94a3b8] hover:text-white hover:bg-[#122130]'
-                    }`}
-                  >
-                    <span className="material-symbols-outlined text-[16px]">{item.icon}</span>
-                    <span>{item.label}</span>
-                    {item.badge && (
-                      <span className="text-xs px-2 py-0.5 rounded font-headline font-bold bg-[#D4AF37]/20 text-[#D4AF37] border border-[#D4AF37]/40">
-                        {item.badge}
-                      </span>
-                    )}
-                    {item.hot && (
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#D4AF37] animate-ping" />
-                    )}
-                  </button>
-                );
-              })}
-            </>
-          )}
-        </nav>
+            <button
+              onClick={() => handleHomeSectionClick('security')}
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-headline font-semibold flex items-center gap-1.5 transition-all ${
+                activeTab === 'home' && activeSection === 'security'
+                  ? 'bg-[#1c2b3b] text-[#00F0FF] shadow-[0_0_12px_rgba(0,240,255,0.25)] border border-[#00F0FF]/30'
+                  : 'text-[#94a3b8] hover:text-white hover:bg-[#122130]'
+              }`}
+            >
+              <span className="material-symbols-outlined text-[16px]">verified_user</span>
+              <span>Security &amp; Audit</span>
+            </button>
+          </nav>
+        )}
 
         {/* Right Side: Single Prominent DEX Swap + Connect Wallet */}
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">

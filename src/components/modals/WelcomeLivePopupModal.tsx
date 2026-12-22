@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 
 interface WelcomeLivePopupModalProps {
@@ -86,26 +87,32 @@ export const WelcomeLivePopupModal: React.FC<WelcomeLivePopupModalProps> = ({ is
 
   useEffect(() => {
     if (!isOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         onClose();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
   }, [isOpen, onClose]);
 
-  if (!isOpen) return null;
+  if (!isOpen || typeof document === 'undefined') return null;
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-5 bg-[#020814]/80 backdrop-blur-md welcome-backdrop-fade"
+      className="fixed inset-0 z-[9999] flex items-center justify-center p-4 sm:p-6 bg-[#020814]/82 backdrop-blur-md welcome-backdrop-fade"
       role="dialog"
       aria-modal="true"
       aria-label="Welcome to SPIKE Family — We are LIVE"
       onClick={onClose}
     >
-      {/* Floating celebration sparks outside the card frame */}
+      {/* Floating celebration sparks across full viewport */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
         {FLOATING_SPARKS.map((spark, idx) => (
           <span
@@ -125,30 +132,30 @@ export const WelcomeLivePopupModal: React.FC<WelcomeLivePopupModalProps> = ({ is
         ))}
       </div>
 
-      {/* Main Popup Frame */}
+      {/* Aspect-locked popup container so artwork, glow, sparkles, and X button stay perfectly aligned on every laptop/desktop/mobile screen */}
       <div
-        className="relative w-full max-w-[740px] welcome-popup-enter"
+        className="relative w-[min(92vw,760px,calc(86vh*1.2496))] aspect-[1402/1122] shrink-0 welcome-popup-enter"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Outer animated golden-cyan sparkling aura */}
         <div
           aria-hidden="true"
-          className="welcome-outer-halo pointer-events-none absolute -inset-2 rounded-[26px] bg-gradient-to-r from-[#d4af37]/60 via-[#00f0ff]/55 to-[#ffd966]/65 blur-xl"
+          className="welcome-outer-halo pointer-events-none absolute -inset-2.5 rounded-[26px] bg-gradient-to-r from-[#d4af37]/65 via-[#00f0ff]/60 to-[#ffd966]/70 blur-xl"
         />
 
         {/* Framed Banner Container */}
-        <div className="relative overflow-hidden rounded-2xl border-2 border-[#f6c453]/85 bg-[#050d1c] shadow-[0_0_45px_rgba(246,196,83,0.4),0_0_80px_rgba(0,240,255,0.22)]">
+        <div className="relative w-full h-full overflow-hidden rounded-2xl border-2 border-[#f6c453]/90 bg-[#050d1c] shadow-[0_0_45px_rgba(246,196,83,0.45),0_0_85px_rgba(0,240,255,0.28)]">
           {!imgError ? (
             <img
               src={POPUP_IMAGE_URL}
               alt="Congratulations! You are now a part of the SPIKE Family. We are LIVE with Instant Bonus. Stay Connected For More Updates."
               referrerPolicy="no-referrer"
               onError={() => setImgError(true)}
-              className="block w-full h-auto max-h-[82vh] object-contain select-none"
+              className="block w-full h-full object-cover select-none"
               draggable={false}
             />
           ) : (
-            <div className="flex flex-col items-center justify-center px-8 py-14 text-center bg-gradient-to-br from-[#07152e] via-[#0a1c3b] to-[#040c1a]">
+            <div className="flex flex-col items-center justify-center w-full h-full px-8 py-12 text-center bg-gradient-to-br from-[#07152e] via-[#0a1c3b] to-[#040c1a]">
               <h2 className="font-headline text-3xl sm:text-4xl font-extrabold text-[#ffd966] mb-2">
                 Congratulations!
               </h2>
@@ -182,13 +189,13 @@ export const WelcomeLivePopupModal: React.FC<WelcomeLivePopupModalProps> = ({ is
             ))}
           </div>
 
-          {/* Interactive Cut / Cross (X) Button aligned over the banner's top-right corner */}
+          {/* Interactive Cut / Cross (X) Button aligned right over the banner's top-right corner */}
           <button
             type="button"
             onClick={onClose}
             aria-label="Close popup"
             title="Close"
-            className="group absolute top-[1.8%] right-[1.4%] z-20 flex items-center justify-center min-w-[40px] min-h-[40px] w-[7.2%] aspect-square rounded-full bg-[#090d14]/95 hover:bg-[#1e1504] text-white border-2 border-[#f6c453] hover:border-[#fff0a6] shadow-[0_0_16px_rgba(246,196,83,0.75)] hover:shadow-[0_0_24px_rgba(255,224,102,0.95)] transition-transform duration-150 hover:scale-110 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffe066] cursor-pointer"
+            className="group absolute top-[2%] right-[1.7%] z-20 flex items-center justify-center min-w-[38px] min-h-[38px] w-[6.8%] aspect-square rounded-full bg-[#090d14]/95 hover:bg-[#1e1504] text-white border-2 border-[#f6c453] hover:border-[#fff0a6] shadow-[0_0_18px_rgba(246,196,83,0.85)] hover:shadow-[0_0_26px_rgba(255,224,102,1)] transition-transform duration-150 hover:scale-110 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffe066] cursor-pointer"
           >
             <X className="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.8] transition-transform duration-150 group-hover:rotate-90" />
           </button>
@@ -202,6 +209,8 @@ export const WelcomeLivePopupModal: React.FC<WelcomeLivePopupModalProps> = ({ is
           <SparkleStar top="50%" left="50%" size={28} delay="0.9s" duration="2.3s" color="#6bf0ff" />
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
+
