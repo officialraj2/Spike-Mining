@@ -7,7 +7,7 @@ interface WelcomeLivePopupModalProps {
   onClose: () => void;
 }
 
-const POPUP_IMAGE_URL = '/assets/aistudio/4590641A-DF49-4D9F-B5C4-E151C0FF700F_0b9a15f4.png';
+const POPUP_IMAGE_URL = '/assets/aistudio/26ABEEB1-AA22-4D58-808B-0B110C8B0A89_f69558ff.png';
 
 interface SparkleStarConfig {
   top: string;
@@ -134,7 +134,7 @@ export const WelcomeLivePopupModal: React.FC<WelcomeLivePopupModalProps> = ({ is
 
       {/* Aspect-locked popup container so artwork, glow, sparkles, and X button stay perfectly aligned on every laptop/desktop/mobile screen */}
       <div
-        className="relative w-[min(92vw,760px,calc(86vh*1.2496))] aspect-[1402/1122] shrink-0 welcome-popup-enter"
+        className="relative w-[min(92vw,580px,calc(88vh*0.8003))] aspect-[1122/1402] shrink-0 welcome-popup-enter"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Outer animated golden-cyan sparkling aura */}
@@ -148,7 +148,7 @@ export const WelcomeLivePopupModal: React.FC<WelcomeLivePopupModalProps> = ({ is
           {!imgError ? (
             <img
               src={POPUP_IMAGE_URL}
-              alt="Congratulations! You are now a part of the SPIKE Family. We are LIVE with Instant Bonus. Stay Connected For More Updates."
+              alt="SPIKE Christmas Offer is Live — Congratulations! We are Live with Attractive Bonuses! Stay Connected for More Updates & Special Offers."
               referrerPolicy="no-referrer"
               onError={() => setImgError(true)}
               className="block w-full h-full object-cover select-none"
