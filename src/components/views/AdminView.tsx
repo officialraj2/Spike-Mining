@@ -309,7 +309,18 @@ export const AdminView: React.FC<AdminViewProps> = ({
           allWList.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
         }
       } catch {}
-      setWithdrawalRequests(allWList);
+      setWithdrawalRequests(
+        allWList.filter((w) => {
+          const id = String(w?.id || '').toLowerCase();
+          const user = String(w?.userAddress || '').toLowerCase();
+          const dest = String(w?.destinationAddress || '').toLowerCase();
+          return (
+            !id.startsWith('probe_') &&
+            user !== '0xdeadbeef00000000000000000000000000000001' &&
+            dest !== '0xdeadbeef00000000000000000000000000000001'
+          );
+        })
+      );
       if (settingsRes && settingsRes.ok) {
         const data = await safeJsonParse(settingsRes);
         if (data?.settings) {

@@ -2096,13 +2096,23 @@ class PersistentDatabase {
     if (!this.data.withdrawalRequests) {
       this.data.withdrawalRequests = [];
     }
+    const real = this.data.withdrawalRequests.filter((r) => {
+      const id = String(r?.id || '').toLowerCase();
+      const user = String(r?.userAddress || '').toLowerCase();
+      const dest = String(r?.destinationAddress || '').toLowerCase();
+      return (
+        !id.startsWith('probe_') &&
+        user !== '0xdeadbeef00000000000000000000000000000001' &&
+        dest !== '0xdeadbeef00000000000000000000000000000001'
+      );
+    });
     if (userAddress) {
       const norm = userAddress.toLowerCase();
-      return this.data.withdrawalRequests.filter(
+      return real.filter(
         (r) => r.userAddress.toLowerCase() === norm || r.destinationAddress.toLowerCase() === norm
       );
     }
-    return this.data.withdrawalRequests;
+    return real;
   }
 
   public createWithdrawalRequest(req: {

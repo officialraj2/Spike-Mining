@@ -16,6 +16,20 @@ export interface FirestoreWithdrawalRecord {
   updatedAt?: string;
 }
 
+export function isTestProbeWithdrawal(
+  w: { id?: string; userAddress?: string; destinationAddress?: string } | null | undefined
+): boolean {
+  if (!w) return true;
+  const id = String(w.id || '').toLowerCase();
+  const user = String(w.userAddress || '').toLowerCase();
+  const dest = String(w.destinationAddress || '').toLowerCase();
+  return (
+    id.startsWith('probe_') ||
+    user === '0xdeadbeef00000000000000000000000000000001' ||
+    dest === '0xdeadbeef00000000000000000000000000000001'
+  );
+}
+
 /**
  * Submit a withdrawal request.
  * Persists synchronously to Cloud Firestore and localStorage so that even on static hosting
@@ -206,7 +220,7 @@ export async function getUserWithdrawals(userAddress: string): Promise<Firestore
     }
   } catch {}
 
-  const result = Array.from(recordsMap.values());
+  const result = Array.from(recordsMap.values()).filter((w) => !isTestProbeWithdrawal(w));
   // Sort datewise descending (newest at top)
   result.sort((a, b) => {
     const tA = new Date(a.createdAt || 0).getTime();
@@ -273,7 +287,7 @@ export async function getAllWithdrawals(): Promise<FirestoreWithdrawalRecord[]> 
     }
   } catch {}
 
-  const result = Array.from(recordsMap.values());
+  const result = Array.from(recordsMap.values()).filter((w) => !isTestProbeWithdrawal(w));
   result.sort((a, b) => {
     const tA = new Date(a.createdAt || 0).getTime();
     const tB = new Date(b.createdAt || 0).getTime();
