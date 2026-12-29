@@ -920,7 +920,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {(() => {
         const refBonusTotal = Number(referralStats?.referralBonusTotal ?? 0);
         const unlockedLevels = Number(
-          referralStats?.unlockedReferralLevels ?? Math.min(8, referralStats?.directPartners ?? 0)
+          referralStats?.unlockedReferralLevels ?? Math.min(8, referralStats?.activeDirectPartners ?? 0)
         );
         const todayRef = Number(referralStats?.todayReferralBonus ?? 0);
         const todayMilestone = Number(referralStats?.todayMilestoneBonus ?? 0);

@@ -146,7 +146,7 @@ export const ReferralsView: React.FC<ReferralsViewProps> = ({
             todayReferralBonus: fsData.todayReferralBonus || 0,
             todayMilestoneBonus: fsData.todayMilestoneBonus || 0,
             todayEarning: fsData.todayEarning || 0,
-            unlockedReferralLevels: fsData.unlockedReferralLevels || Math.min(8, fsData.directPartners),
+            unlockedReferralLevels: fsData.unlockedReferralLevels ?? Math.min(8, fsData.activeDirectPartners || 0),
             milestoneRewardsClaimed: fsData.milestoneRewardsClaimed || 0,
             levelCounts: fsData.levelCounts,
             activeLevelCounts: fsData.activeLevelCounts,
@@ -174,11 +174,13 @@ export const ReferralsView: React.FC<ReferralsViewProps> = ({
           baseStats.todayReferralBonus = Math.max(baseStats.todayReferralBonus || 0, fsData.todayReferralBonus || 0);
           baseStats.todayMilestoneBonus = Math.max(baseStats.todayMilestoneBonus || 0, fsData.todayMilestoneBonus || 0);
           baseStats.todayEarning = Math.max(baseStats.todayEarning || 0, fsData.todayEarning || 0);
-          baseStats.unlockedReferralLevels = Math.max(baseStats.unlockedReferralLevels || 0, fsData.unlockedReferralLevels || Math.min(8, directCount));
+          const mergedActiveDirects = Math.max(baseStats.activeDirectPartners || 0, fsData.activeDirectPartners || 0);
+          const mergedActiveDownline = Math.max(baseStats.activeDownlinePartners || 0, fsData.activeDownlinePartners || 0);
+          baseStats.activeDirectPartners = mergedActiveDirects;
+          baseStats.activeDownlinePartners = mergedActiveDownline;
+          baseStats.activeTotalPartners = mergedActiveDirects + mergedActiveDownline;
+          baseStats.unlockedReferralLevels = Math.min(8, mergedActiveDirects);
           baseStats.milestoneRewardsClaimed = Math.max(baseStats.milestoneRewardsClaimed || 0, fsData.milestoneRewardsClaimed || 0);
-          baseStats.activeDirectPartners = typeof baseStats.activeDirectPartners === 'number' ? baseStats.activeDirectPartners : (fsData.activeDirectPartners || 0);
-          baseStats.activeDownlinePartners = typeof baseStats.activeDownlinePartners === 'number' ? baseStats.activeDownlinePartners : (fsData.activeDownlinePartners || 0);
-          baseStats.activeTotalPartners = (baseStats.activeDirectPartners || 0) + (baseStats.activeDownlinePartners || 0);
           baseStats.activeLevelCounts = baseStats.activeLevelCounts || fsData.activeLevelCounts;
           baseStats.levelCounts = {
             1: Math.max(baseStats.levelCounts?.[1] || 0, fsData.levelCounts?.[1] || directCount),
@@ -447,9 +449,9 @@ export const ReferralsView: React.FC<ReferralsViewProps> = ({
   const nextTargetTier = TEAM_MILESTONE_TIERS.find((m) => !isMilestoneLevelReached(m)) || null;
 
   const targetLevelNum = nextTargetTier?.level ?? 1;
-  const activeDirectCount = effectiveStats?.activeDirectPartners ?? directPartners;
-  const activeDownlineCount = effectiveStats?.activeDownlinePartners ?? downlinePartners;
-  const activeTotalTeamCount = effectiveStats?.activeTotalPartners ?? totalTeamPartners;
+  const activeDirectCount = effectiveStats?.activeDirectPartners ?? 0;
+  const activeDownlineCount = effectiveStats?.activeDownlinePartners ?? 0;
+  const activeTotalTeamCount = effectiveStats?.activeTotalPartners ?? 0;
 
   // Level 1 measures direct partners; Level 2..9 measures count at that level (or total downline)
   const currentMetricCountForNext = targetLevelNum === 1

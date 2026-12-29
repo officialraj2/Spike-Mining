@@ -757,11 +757,15 @@ class PersistentDatabase {
     const norm = (address || '').toLowerCase();
     const user = this.getUser(norm);
     const teamStats = this.getUserTeamStats(norm);
-    const { directCount, totalTeamCount, levelCounts } = teamStats;
-    const l1Count = levelCounts[1] || directCount;
-    const l2Count = levelCounts[2] || 0;
-    const l3Count = levelCounts[3] || 0;
-    const l4Count = levelCounts[4] || 0;
+    const {
+      activeDirectCount,
+      activeTotalTeamCount,
+      activeLevelCounts,
+    } = teamStats;
+    const l1Count = activeLevelCounts[1] || activeDirectCount;
+    const l2Count = activeLevelCounts[2] || 0;
+    const l3Count = activeLevelCounts[3] || 0;
+    const l4Count = activeLevelCounts[4] || 0;
 
     // If admin has set a custom hashrate override for this wallet address
     if (user && typeof user.customHashrate === 'number' && user.customHashrate > 0) {
@@ -775,8 +779,8 @@ class PersistentDatabase {
         dailySpkYield: +(user.customHashrate / 6000).toFixed(5),
         requirementText: `Admin Override (${user.customHashrateReason || 'Manual Rate'})`,
         directCount: l1Count,
-        totalTeamCount,
-        levelCounts,
+        totalTeamCount: activeTotalTeamCount,
+        levelCounts: activeLevelCounts,
         isCustomOverride: true,
         nextTier: null,
       };
@@ -787,14 +791,14 @@ class PersistentDatabase {
     const l3Hash = 600; // 6x
     const l4Hash = 857.14; // 8.5x
 
-    // User exact specifications:
-    // Level 4 (Apex Fleet Milestone): Criteria: 5,000 Total Team in level 4 -> 857.14 VH/s (7 Days)
-    // Level 3 (Community Milestone): Criteria: 1,000 Total Team in level 3 -> 600 VH/s (10 Days)
-    // Level 2 (Team Milestone): Criteria: 100 Total Team in level 2 (through level 1 directs) -> 400 VH/s (15 Days)
-    // Level 1 (Direct Milestone): Criteria: 10 Direct Referrals in level 1 -> 200 VH/s (30 Days)
-    // Fresh user: 0 referrals -> 100 VH/s (60 Days)
+    // Only ACTIVE partners count toward hashrate boost tiers:
+    // Level 4 (Apex Fleet Milestone): 5,000 Active Team in level 4 -> 857.14 VH/s (7 Days)
+    // Level 3 (Community Milestone): 1,000 Active Team in level 3 -> 600 VH/s (10 Days)
+    // Level 2 (Team Milestone): 100 Active Team in level 2 -> 400 VH/s (15 Days)
+    // Level 1 (Direct Milestone): 10 Active Direct Referrals in level 1 -> 200 VH/s (30 Days)
+    // Fresh user: 0 active referrals -> 100 VH/s (60 Days)
 
-    if (l4Count >= 5000 || totalTeamCount >= 5000) {
+    if (l4Count >= 5000 || activeTotalTeamCount >= 5000) {
       return {
         level: 'Level 4',
         levelNumber: 4,
@@ -802,14 +806,14 @@ class PersistentDatabase {
         unit: 'VH/s',
         targetDays: 7,
         dailySpkYield: +(l4Hash / 6000).toFixed(5),
-        requirementText: '5,000 Total Team in Level 4',
+        requirementText: '5,000 Active Team in Level 4',
         directCount: l1Count,
-        totalTeamCount,
-        levelCounts,
+        totalTeamCount: activeTotalTeamCount,
+        levelCounts: activeLevelCounts,
         isCustomOverride: false,
         nextTier: null,
       };
-    } else if (l3Count >= 1000 || totalTeamCount >= 1000) {
+    } else if (l3Count >= 1000 || activeTotalTeamCount >= 1000) {
       return {
         level: 'Level 3',
         levelNumber: 3,
@@ -817,20 +821,20 @@ class PersistentDatabase {
         unit: 'VH/s',
         targetDays: 10,
         dailySpkYield: +(l3Hash / 6000).toFixed(5),
-        requirementText: '1,000 Total Team in Level 3',
+        requirementText: '1,000 Active Team in Level 3',
         directCount: l1Count,
-        totalTeamCount,
-        levelCounts,
+        totalTeamCount: activeTotalTeamCount,
+        levelCounts: activeLevelCounts,
         isCustomOverride: false,
         nextTier: {
           level: 'Level 4',
           hashrate: l4Hash,
-          requirementText: '5,000 Team in Level 4',
+          requirementText: '5,000 Active Team in Level 4',
           neededInLevel: Math.max(0, 5000 - l4Count),
-          neededTeam: Math.max(0, 5000 - totalTeamCount),
+          neededTeam: Math.max(0, 5000 - activeTotalTeamCount),
         },
       };
-    } else if (l2Count >= 100 || totalTeamCount >= 100) {
+    } else if (l2Count >= 100 || activeTotalTeamCount >= 100) {
       return {
         level: 'Level 2',
         levelNumber: 2,
@@ -838,17 +842,17 @@ class PersistentDatabase {
         unit: 'VH/s',
         targetDays: 15,
         dailySpkYield: +(l2Hash / 6000).toFixed(5),
-        requirementText: '100 Total Team in Level 2',
+        requirementText: '100 Active Team in Level 2',
         directCount: l1Count,
-        totalTeamCount,
-        levelCounts,
+        totalTeamCount: activeTotalTeamCount,
+        levelCounts: activeLevelCounts,
         isCustomOverride: false,
         nextTier: {
           level: 'Level 3',
           hashrate: l3Hash,
-          requirementText: '1,000 Team in Level 3',
+          requirementText: '1,000 Active Team in Level 3',
           neededInLevel: Math.max(0, 1000 - l3Count),
-          neededTeam: Math.max(0, 1000 - totalTeamCount),
+          neededTeam: Math.max(0, 1000 - activeTotalTeamCount),
         },
       };
     } else if (l1Count >= 10) {
@@ -859,17 +863,17 @@ class PersistentDatabase {
         unit: 'VH/s',
         targetDays: 30,
         dailySpkYield: +(l1Hash / 6000).toFixed(5),
-        requirementText: '10 Direct Referrals in Level 1',
+        requirementText: '10 Active Direct Referrals in Level 1',
         directCount: l1Count,
-        totalTeamCount,
-        levelCounts,
+        totalTeamCount: activeTotalTeamCount,
+        levelCounts: activeLevelCounts,
         isCustomOverride: false,
         nextTier: {
           level: 'Level 2',
           hashrate: l2Hash,
-          requirementText: '100 Team in Level 2',
+          requirementText: '100 Active Team in Level 2',
           neededInLevel: Math.max(0, 100 - l2Count),
-          neededTeam: Math.max(0, 100 - totalTeamCount),
+          neededTeam: Math.max(0, 100 - activeTotalTeamCount),
         },
       };
     } else {
@@ -880,15 +884,15 @@ class PersistentDatabase {
         unit: 'VH/s',
         targetDays: 60,
         dailySpkYield: +(100 / 6000).toFixed(5),
-        requirementText: '0 Referrals (Base Tier)',
+        requirementText: '0 Active Referrals (Base Tier)',
         directCount: l1Count,
-        totalTeamCount,
-        levelCounts,
+        totalTeamCount: activeTotalTeamCount,
+        levelCounts: activeLevelCounts,
         isCustomOverride: false,
         nextTier: {
           level: 'Level 1',
           hashrate: l1Hash,
-          requirementText: '10 Direct Referrals in Level 1',
+          requirementText: '10 Active Direct Referrals in Level 1',
           neededDirects: Math.max(0, 10 - l1Count),
           neededInLevel: Math.max(0, 10 - l1Count),
           neededTeam: 0,
@@ -1532,7 +1536,7 @@ class PersistentDatabase {
     const approvedWithdrawalsAmount = referralApprovedWithdrawals + milestoneApprovedWithdrawals;
 
     const directPartnersCount = Math.max(teamStats.directCount, allDirects.length);
-    const unlockedReferralLevels = Math.min(MAX_REFERRAL_PAYOUT_LEVEL, directPartnersCount);
+    const unlockedReferralLevels = Math.min(MAX_REFERRAL_PAYOUT_LEVEL, teamStats.activeDirectCount);
     const effectiveEarned = +(referralBonusTotal + milestoneRewards).toFixed(2);
     const availableWithdrawableBalance = Math.max(0, +(effectiveEarned - pendingWithdrawalsAmount - approvedWithdrawalsAmount).toFixed(2));
     const code = resolvedUser?.referralCode || `SPK-${norm.slice(2, 8).toUpperCase()}`;
@@ -1574,7 +1578,8 @@ class PersistentDatabase {
 
   /**
    * Distributes the $10 USDT referral pool across up to 8 upline levels
-   * using the 1:1 direct-referral unlock rule (Level L requires >= L direct referrals).
+   * using the 1:1 ACTIVE direct-referral unlock rule (Level L requires >= L active direct referrals,
+   * and the upline partner itself must be active).
    * Any locked or missing upline bonus is routed straight to the Protocol Treasury Pool.
    */
   public distributeEightLevelReferralPool(
@@ -1685,11 +1690,21 @@ class PersistentDatabase {
       }
 
       visited.add(uplineAddr);
-      const uplineDirects = this.getUserTeamStats(uplineAddr).directCount;
-      // Ensure Level 1 sponsor counts this activator as a direct if already bonded
-      const effectiveDirects = lvl === 1 ? Math.max(uplineDirects, 1) : uplineDirects;
+      const isUplineActive = Boolean(
+        upline.hasActivatedMining ||
+          upline.hasDepositedTreasury ||
+          upline.referralPoolDistributed === true ||
+          (upline.miningCycleStartTime && upline.miningCycleStartTime > 0) ||
+          (this.data.nodes || []).some(
+            (n) => n.userAddress.toLowerCase() === uplineAddr && (n.status === 'mining' || n.status === 'idle')
+          ) ||
+          (this.data.miningSessions || []).some((s) => s.userAddress.toLowerCase() === uplineAddr)
+      );
+      const uplineActiveDirects = this.getUserTeamStats(uplineAddr).activeDirectCount;
+      // Ensure Level 1 sponsor counts this activator as an active direct if already bonded
+      const effectiveDirects = lvl === 1 ? Math.max(uplineActiveDirects, 1) : uplineActiveDirects;
 
-      if (effectiveDirects >= lvl) {
+      if (isUplineActive && effectiveDirects >= lvl) {
         upline.balanceUsdt = +((Number(upline.balanceUsdt) || 0) + levelAmount).toFixed(2);
         upline.lastActive = new Date().toISOString();
         updatedUsersMap.set(uplineAddr, upline);
@@ -1701,7 +1716,7 @@ class PersistentDatabase {
           amount: levelAmount,
           currency: 'USDT',
           status: 'Confirmed',
-          details: `Level ${lvl} Referral Bonus (+$${levelAmount.toFixed(2)} USDT) from ${normActivator} (${effectiveDirects} directs unlocked L1-L${Math.min(MAX_REFERRAL_PAYOUT_LEVEL, effectiveDirects)})`,
+          details: `Level ${lvl} Referral Bonus (+$${levelAmount.toFixed(2)} USDT) from ${normActivator} (${effectiveDirects} active directs unlocked L1-L${Math.min(MAX_REFERRAL_PAYOUT_LEVEL, effectiveDirects)})`,
           blockNumber: 42950000 + Math.floor(Math.random() * 25000),
         });
 

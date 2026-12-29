@@ -114,7 +114,7 @@ export const WithdrawalHistoryView: React.FC<WithdrawalHistoryViewProps> = ({
     +(referralBonusEarned - referralBonusUsed).toFixed(2)
   );
   const unlockedLevels = Number(
-    referralStats?.unlockedReferralLevels ?? Math.min(8, referralStats?.directPartners ?? 0)
+    referralStats?.unlockedReferralLevels ?? Math.min(8, referralStats?.activeDirectPartners ?? 0)
   );
 
   const handleWithdrawReferralBonus = async (e: React.FormEvent) => {

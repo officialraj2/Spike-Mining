@@ -336,7 +336,7 @@ export interface FirestoreReferralTreeStats {
  * when static hosting cannot reach POST /api/treasury/deposit.
  * Strictly enforces:
  * - Exact $10 split (L1:$5, L2:$2, L3:$1, L4:$0.50, L5:$0.50, L6:$0.25, L7:$0.25, L8:$0.50)
- * - 1:1 direct-referral unlock rule (Level L requires >= L direct referrals)
+ * - 1:1 active direct-referral unlock rule (Level L requires >= L ACTIVE direct referrals, and upline must be active)
  * - Idempotency via users/{activator}.referralPoolDistributed and deterministic tx doc IDs
  * - Remainder routed to Protocol Treasury Pool (settings/global.treasuryBalanceUsdt)
  */
@@ -373,22 +373,39 @@ export async function distributeReferralPoolInFirestore(
     const activatorTag = normActivator.slice(2, 12);
     const safeCleanId = (id: string) => id.replace(/[^a-zA-Z0-9_\-.]/g, '_').slice(0, 64);
 
-    // 2. Load users & referrals once to resolve upline chain and exact direct counts
-    const [refSnap, userSnap] = await Promise.all([
+    // 2. Load users, referrals, and mining_sessions once to resolve upline chain and exact ACTIVE direct counts
+    const [refSnap, userSnap, sessSnap] = await Promise.all([
       getDocs(collection(db, 'referrals')).catch(() => null),
       getDocs(collection(db, 'users')).catch(() => null),
+      getDocs(collection(db, 'mining_sessions')).catch(() => null),
     ]);
 
     const userMap = new Map<string, any>();
     const codeToAddr = new Map<string, string>();
+    const activeMinersSet = new Set<string>([normActivator]);
     userSnap?.forEach((d) => {
       const data = d.data() as any;
       const addr = String(data.address || d.id || '').toLowerCase().trim();
       if (!addr || !addr.startsWith('0x')) return;
       userMap.set(addr, { ...data, address: addr });
+      if (
+        data.hasActivatedMining ||
+        data.hasDepositedTreasury ||
+        data.referralPoolDistributed === true ||
+        (data.miningCycleStartTime && Number(data.miningCycleStartTime) > 0)
+      ) {
+        activeMinersSet.add(addr);
+      }
       const code = String(data.referralCode || `SPK-${addr.slice(2, 8).toUpperCase()}`).toLowerCase();
       codeToAddr.set(code, addr);
       codeToAddr.set(addr.slice(2, 8), addr);
+    });
+    sessSnap?.forEach((d) => {
+      const sData = d.data() as any;
+      const addr = String(sData.userAddress || '').toLowerCase().trim();
+      if (addr && (sData.status === 'mining' || sData.status === 'active' || (sData.startTime && Number(sData.startTime) > 0))) {
+        activeMinersSet.add(addr);
+      }
     });
 
     const refByChild = new Map<string, string>();
@@ -465,11 +482,18 @@ export async function distributeReferralPoolInFirestore(
       }
 
       visited.add(uplineAddr);
-      const uplineDirectCount = directsByParent.get(uplineAddr)?.size || 0;
-      const effectiveDirects = lvl === 1 ? Math.max(uplineDirectCount, 1) : uplineDirectCount;
+      const uplineDirectSet = directsByParent.get(uplineAddr) || new Set<string>();
+      let uplineActiveDirectCount = 0;
+      uplineDirectSet.forEach((dAddr) => {
+        if (dAddr === normActivator || activeMinersSet.has(dAddr)) {
+          uplineActiveDirectCount++;
+        }
+      });
+      const isUplineActive = activeMinersSet.has(uplineAddr);
+      const effectiveDirects = lvl === 1 ? Math.max(uplineActiveDirectCount, 1) : uplineActiveDirectCount;
       const uplineData = userMap.get(uplineAddr);
 
-      if (effectiveDirects >= lvl) {
+      if (isUplineActive && effectiveDirects >= lvl) {
         const bonusTxId = safeCleanId(`refbonus_${activatorTag}_L${lvl}`);
         const bonusTxSnap = await getDoc(doc(db, 'transactions', bonusTxId)).catch(() => null);
         if (!bonusTxSnap || !bonusTxSnap.exists()) {
@@ -483,7 +507,7 @@ export async function distributeReferralPoolInFirestore(
               amount: levelAmount,
               currency: 'USDT',
               status: 'Confirmed',
-              details: `Level ${lvl} Referral Bonus (+$${levelAmount.toFixed(2)} USDT) from ${normActivator} (${effectiveDirects} directs unlocked L1-L${Math.min(MAX_REFERRAL_PAYOUT_LEVEL, effectiveDirects)})`,
+              details: `Level ${lvl} Referral Bonus (+$${levelAmount.toFixed(2)} USDT) from ${normActivator} (${effectiveDirects} active directs unlocked L1-L${Math.min(MAX_REFERRAL_PAYOUT_LEVEL, effectiveDirects)})`,
               timestamp: nowIso,
             },
             { merge: true }
@@ -865,7 +889,7 @@ export async function getReferralsFromFirestore(walletAddress: string): Promise<
       .reduce((sum, r) => sum + (Number(r.commissionUsdt) || 0), 0);
     const referralBonusTotal = +Math.max(edgeCommTotal, referralBonusFromTx).toFixed(2);
     const todayEarning = +(todayReferralBonus + todayMilestoneBonus).toFixed(2);
-    const unlockedReferralLevels = Math.min(MAX_REFERRAL_PAYOUT_LEVEL, directPartners);
+    const unlockedReferralLevels = Math.min(MAX_REFERRAL_PAYOUT_LEVEL, activeDirectPartners);
 
     return {
       directPartners,
