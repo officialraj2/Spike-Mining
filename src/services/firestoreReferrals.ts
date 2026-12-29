@@ -1,5 +1,6 @@
 import { doc, setDoc, getDocs, getDoc, collection, query, where } from 'firebase/firestore';
 import { db } from '../firebase';
+import { HashrateLevelInfo } from '../types';
 
 export interface FirestoreReferralRecord {
   id: string;
@@ -329,6 +330,148 @@ export interface FirestoreReferralTreeStats {
   todayEarning: number;
   unlockedReferralLevels: number;
   milestoneRewardsClaimed: number;
+  hashrateInfo?: HashrateLevelInfo;
+}
+
+/**
+ * Pure client-side mirror of server calculateUserHashrate:
+ * Only ACTIVE partners count toward hashrate boost tiers (100 -> 200 -> 400 -> 600 -> 857.14 VH/s).
+ * Admin customHashrate override always takes precedence.
+ */
+export function calculateHashrateFromActiveStats(
+  activeLevelCounts: Record<number, number>,
+  activeTotalTeamCount: number,
+  userDoc?: { customHashrate?: number | null; customHashrateReason?: string } | null
+): HashrateLevelInfo {
+  const l1Count = activeLevelCounts[1] || 0;
+  const l2Count = activeLevelCounts[2] || 0;
+  const l3Count = activeLevelCounts[3] || 0;
+  const l4Count = activeLevelCounts[4] || 0;
+
+  if (userDoc && typeof userDoc.customHashrate === 'number' && userDoc.customHashrate > 0) {
+    const customDays = +(6000 / userDoc.customHashrate).toFixed(1);
+    return {
+      level: 'Custom Admin',
+      levelNumber: -1,
+      hashrate: userDoc.customHashrate,
+      unit: 'VH/s',
+      targetDays: customDays,
+      dailySpkYield: +(userDoc.customHashrate / 6000).toFixed(5),
+      requirementText: `Admin Override (${userDoc.customHashrateReason || 'Manual Rate'})`,
+      directCount: l1Count,
+      totalTeamCount: activeTotalTeamCount,
+      levelCounts: activeLevelCounts,
+      isCustomOverride: true,
+      nextTier: null,
+    };
+  }
+
+  const l1Hash = 200;
+  const l2Hash = 400;
+  const l3Hash = 600;
+  const l4Hash = 857.14;
+
+  if (l4Count >= 5000 || activeTotalTeamCount >= 5000) {
+    return {
+      level: 'Level 4',
+      levelNumber: 4,
+      hashrate: l4Hash,
+      unit: 'VH/s',
+      targetDays: 7,
+      dailySpkYield: +(l4Hash / 6000).toFixed(5),
+      requirementText: '5,000 Active Team in Level 4',
+      directCount: l1Count,
+      totalTeamCount: activeTotalTeamCount,
+      levelCounts: activeLevelCounts,
+      isCustomOverride: false,
+      nextTier: null,
+    };
+  } else if (l3Count >= 1000 || activeTotalTeamCount >= 1000) {
+    return {
+      level: 'Level 3',
+      levelNumber: 3,
+      hashrate: l3Hash,
+      unit: 'VH/s',
+      targetDays: 10,
+      dailySpkYield: +(l3Hash / 6000).toFixed(5),
+      requirementText: '1,000 Active Team in Level 3',
+      directCount: l1Count,
+      totalTeamCount: activeTotalTeamCount,
+      levelCounts: activeLevelCounts,
+      isCustomOverride: false,
+      nextTier: {
+        level: 'Level 4',
+        hashrate: l4Hash,
+        requirementText: '5,000 Active Team in Level 4',
+        neededInLevel: Math.max(0, 5000 - l4Count),
+        neededTeam: Math.max(0, 5000 - activeTotalTeamCount),
+      },
+    };
+  } else if (l2Count >= 100 || activeTotalTeamCount >= 100) {
+    return {
+      level: 'Level 2',
+      levelNumber: 2,
+      hashrate: l2Hash,
+      unit: 'VH/s',
+      targetDays: 15,
+      dailySpkYield: +(l2Hash / 6000).toFixed(5),
+      requirementText: '100 Active Team in Level 2',
+      directCount: l1Count,
+      totalTeamCount: activeTotalTeamCount,
+      levelCounts: activeLevelCounts,
+      isCustomOverride: false,
+      nextTier: {
+        level: 'Level 3',
+        hashrate: l3Hash,
+        requirementText: '1,000 Active Team in Level 3',
+        neededInLevel: Math.max(0, 1000 - l3Count),
+        neededTeam: Math.max(0, 1000 - activeTotalTeamCount),
+      },
+    };
+  } else if (l1Count >= 10) {
+    return {
+      level: 'Level 1',
+      levelNumber: 1,
+      hashrate: l1Hash,
+      unit: 'VH/s',
+      targetDays: 30,
+      dailySpkYield: +(l1Hash / 6000).toFixed(5),
+      requirementText: '10 Active Direct Referrals in Level 1',
+      directCount: l1Count,
+      totalTeamCount: activeTotalTeamCount,
+      levelCounts: activeLevelCounts,
+      isCustomOverride: false,
+      nextTier: {
+        level: 'Level 2',
+        hashrate: l2Hash,
+        requirementText: '100 Active Team in Level 2',
+        neededInLevel: Math.max(0, 100 - l2Count),
+        neededTeam: Math.max(0, 100 - activeTotalTeamCount),
+      },
+    };
+  }
+
+  return {
+    level: 'Fresh user',
+    levelNumber: 0,
+    hashrate: 100,
+    unit: 'VH/s',
+    targetDays: 60,
+    dailySpkYield: +(100 / 6000).toFixed(5),
+    requirementText: '0 Active Referrals (Base Tier)',
+    directCount: l1Count,
+    totalTeamCount: activeTotalTeamCount,
+    levelCounts: activeLevelCounts,
+    isCustomOverride: false,
+    nextTier: {
+      level: 'Level 1',
+      hashrate: l1Hash,
+      requirementText: '10 Active Direct Referrals in Level 1',
+      neededDirects: Math.max(0, 10 - l1Count),
+      neededInLevel: Math.max(0, 10 - l1Count),
+      neededTeam: 0,
+    },
+  };
 }
 
 /**
@@ -693,6 +836,7 @@ export async function getReferralsFromFirestore(walletAddress: string): Promise<
 
     // Fetch all records from 'users' collection once (captures both referredBy links and active mining status)
     const activeMinersSet = new Set<string>();
+    let targetUserDoc: any = null;
     try {
       const userSnap = await getDocs(collection(db, 'users'));
       userSnap.forEach((d) => {
@@ -700,6 +844,9 @@ export async function getReferralsFromFirestore(walletAddress: string): Promise<
         const refereeAddr = (uData.address || d.id || '').trim();
         const refAddr = (uData.referredBy || '').trim();
         const addrNorm = refereeAddr.toLowerCase();
+        if (addrNorm === norm) {
+          targetUserDoc = uData;
+        }
         if (addrNorm && (uData.hasActivatedMining || uData.hasDepositedTreasury || (uData.miningCycleStartTime && Number(uData.miningCycleStartTime) > 0))) {
           activeMinersSet.add(addrNorm);
         }
@@ -890,6 +1037,11 @@ export async function getReferralsFromFirestore(walletAddress: string): Promise<
     const referralBonusTotal = +Math.max(edgeCommTotal, referralBonusFromTx).toFixed(2);
     const todayEarning = +(todayReferralBonus + todayMilestoneBonus).toFixed(2);
     const unlockedReferralLevels = Math.min(MAX_REFERRAL_PAYOUT_LEVEL, activeDirectPartners);
+    const hashrateInfo = calculateHashrateFromActiveStats(
+      activeLevelCounts,
+      activeTotalPartners,
+      targetUserDoc
+    );
 
     return {
       directPartners,
@@ -907,6 +1059,7 @@ export async function getReferralsFromFirestore(walletAddress: string): Promise<
       todayEarning,
       unlockedReferralLevels,
       milestoneRewardsClaimed: +milestoneRewardsClaimed.toFixed(2),
+      hashrateInfo,
     };
   } catch (err: any) {
     console.warn('[Firestore Referral Stats Handled]:', err?.message || err);

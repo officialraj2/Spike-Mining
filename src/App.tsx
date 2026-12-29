@@ -513,7 +513,14 @@ export default function App() {
           onchainUsdt: typeof onchainRes?.usdt === 'number' ? onchainRes.usdt : 0,
           dailyEarnings: +calculatedYield.toFixed(2),
           referralStats: mergedRefStats,
-          hashrateInfo: apiUserRes?.hashrateInfo || null,
+          hashrateInfo: (() => {
+            const apiInfo = apiUserRes?.hashrateInfo || null;
+            const fsInfo = fsRefData?.hashrateInfo || null;
+            if (apiInfo?.isCustomOverride) return apiInfo;
+            if (fsInfo?.isCustomOverride) return fsInfo;
+            if (apiInfo && fsInfo) return fsInfo.hashrate >= apiInfo.hashrate ? fsInfo : apiInfo;
+            return fsInfo || apiInfo || null;
+          })(),
           hasActivatedMining,
           isRootWallet: targetIsMaster,
           userFoundInDb,
@@ -1066,6 +1073,18 @@ export default function App() {
               unlockedReferralLevels: Math.min(8, Math.max(prev?.activeDirectPartners || 0, fsData.activeDirectPartners || 0)),
               milestoneRewardsClaimed: Math.max(prev?.milestoneRewardsClaimed || 0, fsData.milestoneRewardsClaimed || 0),
             }));
+            if (fsData.hashrateInfo) {
+              setHashrateInfo((prev) => {
+                if (prev?.isCustomOverride && !fsData.hashrateInfo?.isCustomOverride) return prev;
+                if (fsData.hashrateInfo?.isCustomOverride) return fsData.hashrateInfo;
+                if (prev && prev.hashrate > (fsData.hashrateInfo?.hashrate || 0)) return prev;
+                return fsData.hashrateInfo || prev;
+              });
+              try {
+                localStorage.setItem('spike_hashrate_info', JSON.stringify(fsData.hashrateInfo));
+                localStorage.setItem(`spike_hashrate_${walletAddress.toLowerCase()}`, JSON.stringify(fsData.hashrateInfo));
+              } catch {}
+            }
           }
         })
         .catch(() => {});
@@ -2130,6 +2149,18 @@ export default function App() {
               unlockedReferralLevels: Math.min(8, Math.max(prev?.activeDirectPartners || 0, fsData.activeDirectPartners || 0)),
               milestoneRewardsClaimed: Math.max(prev?.milestoneRewardsClaimed || 0, fsData.milestoneRewardsClaimed || 0),
             }));
+            if (fsData.hashrateInfo) {
+              setHashrateInfo((prev) => {
+                if (prev?.isCustomOverride && !fsData.hashrateInfo?.isCustomOverride) return prev;
+                if (fsData.hashrateInfo?.isCustomOverride) return fsData.hashrateInfo;
+                if (prev && prev.hashrate > (fsData.hashrateInfo?.hashrate || 0)) return prev;
+                return fsData.hashrateInfo || prev;
+              });
+              try {
+                localStorage.setItem('spike_hashrate_info', JSON.stringify(fsData.hashrateInfo));
+                localStorage.setItem(`spike_hashrate_${finalAddress.toLowerCase()}`, JSON.stringify(fsData.hashrateInfo));
+              } catch {}
+            }
           }
         } catch {}
       });
