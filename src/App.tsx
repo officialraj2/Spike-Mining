@@ -164,15 +164,47 @@ export default function App() {
 
   const [dailyEarnings, setDailyEarnings] = useState<number>(() => 0);
   const [network, setNetwork] = useState<string>('BEP-20 / BSC Network');
-  const [referralStats, setReferralStats] = useState<any>({
+  const createDefaultReferralStats = () => ({
     directPartners: 0,
     downlinePartners: 0,
     totalPartners: 0,
+    activeDirectPartners: 0,
+    activeDownlinePartners: 0,
+    activeTotalPartners: 0,
     totalCommissions: 0,
+    referralBonusTotal: 0,
+    todayReferralBonus: 0,
+    todayMilestoneBonus: 0,
+    todayEarning: 0,
+    unlockedReferralLevels: 0,
+    milestoneRewardsClaimed: 0,
     referrals: [],
+    referredBy: null,
   });
 
-  // Dedicated Hashrate Tier Info state (Protocol formula: 100 * (60 / Target Days))
+  const createDefaultHashrateInfo = (): HashrateLevelInfo => ({
+    level: 'Fresh user',
+    levelNumber: 0,
+    hashrate: 100,
+    unit: 'VH/s',
+    targetDays: 60,
+    dailySpkYield: 0.01667,
+    requirementText: '0 referrals (Base Tier)',
+    directCount: 0,
+    totalTeamCount: 0,
+    isCustomOverride: false,
+    nextTier: {
+      level: 'Level 1',
+      hashrate: 200,
+      requirementText: '10 direct referrals',
+      neededDirects: 10,
+      neededTeam: 0,
+    },
+  });
+
+  const [referralStats, setReferralStats] = useState<any>(() => createDefaultReferralStats());
+
+  // Dedicated Hashrate Tier Info state (strictly scoped per wallet address)
   const [hashrateInfo, setHashrateInfo] = useState<HashrateLevelInfo | null>(() => {
     try {
       const savedAddr = localStorage.getItem('spike_wallet_address');
@@ -180,29 +212,9 @@ export default function App() {
         const cached = localStorage.getItem(`spike_hashrate_${savedAddr.toLowerCase()}`);
         if (cached) return JSON.parse(cached);
       }
-      const globalInfo = localStorage.getItem('spike_hashrate_info');
-      if (globalInfo) return JSON.parse(globalInfo);
-      return {
-        level: 'Fresh user',
-        levelNumber: 0,
-        hashrate: 100,
-        unit: 'VH/s',
-        targetDays: 60,
-        dailySpkYield: 0.01667,
-        requirementText: '0 referrals (Base Tier)',
-        directCount: 0,
-        totalTeamCount: 0,
-        isCustomOverride: false,
-        nextTier: {
-          level: 'Level 1',
-          hashrate: 200,
-          requirementText: '10 direct referrals',
-          neededDirects: 10,
-          neededTeam: 0,
-        },
-      };
+      return createDefaultHashrateInfo();
     } catch {
-      return null;
+      return createDefaultHashrateInfo();
     }
   });
 
@@ -970,6 +982,7 @@ export default function App() {
       localStorage.removeItem('spike_accumulated_usdt_global');
       localStorage.removeItem('spike_balance_usdt');
       localStorage.removeItem('spike_balance_bnb');
+      localStorage.removeItem('spike_hashrate_info');
       localStorage.removeItem('spike_christmas_theme');
       localStorage.removeItem('spike_holiday_theme');
     } catch {}
@@ -981,14 +994,23 @@ export default function App() {
       setWalletBalance(0);
       setWalletBNB(0);
       setWalletSpk(0);
+      setWalletOnchainUsdt(0);
       setNodes([]);
+      setRewards([]);
       setDailyEarnings(0);
+      setReferralStats(createDefaultReferralStats());
+      setHashrateInfo(createDefaultHashrateInfo());
       return;
     }
 
     const norm = walletAddress.toLowerCase();
+    walletAddressRef.current = walletAddress;
+    let isCancelled = false;
+    let hasBackendReferralData = false;
+    let hasBackendHashrateData = false;
+    const isStaleRequest = () => isCancelled || walletAddressRef.current.toLowerCase() !== norm;
 
-    // 1. Immediately load local cache if present strictly for this specific address
+    // 1. Immediately reset & load local cache strictly for this specific address
     try {
       const cachedUsdt = localStorage.getItem(`spike_bal_${norm}`);
       const cachedBnb = localStorage.getItem(`spike_bnb_${norm}`);
@@ -1003,15 +1025,19 @@ export default function App() {
         setWalletBNB(0.0);
       }
 
-      // Load cached on-chain SPIKE token balance
+      // Reset & load cached on-chain balances strictly for this wallet
       const cachedSpk = localStorage.getItem(`spike_onchain_spk_${norm}`);
       if (cachedSpk !== null && !isNaN(Number(cachedSpk))) {
         setWalletSpk(Number(cachedSpk));
+      } else {
+        setWalletSpk(0);
       }
+      setWalletOnchainUsdt(0);
 
       // Live fetch on-chain BSC token balances (SPIKE contract & USDT contract)
       fetchOnChainBalances(norm)
         .then((onchain) => {
+          if (isStaleRequest()) return;
           if (typeof onchain.spike === 'number') {
             setWalletSpk(onchain.spike);
           }
@@ -1037,6 +1063,7 @@ export default function App() {
       }
 
       setNodes(loadedNodes);
+      setRewards([]);
       if (loadedNodes.length > 0) {
         const activeMining = loadedNodes.filter((n: MiningNode) => n.status === 'mining');
         const calculatedYield = activeMining.reduce((acc: number, n: MiningNode) => acc + (n.hashrate * 39), 0);
@@ -1045,46 +1072,80 @@ export default function App() {
         setDailyEarnings(0);
       }
 
-      // Load cached referral stats
+      // Strictly reset & load cached referral stats for THIS wallet only
       const cachedRef = localStorage.getItem(`spike_referral_stats_${norm}`);
       if (cachedRef) {
-        setReferralStats(JSON.parse(cachedRef));
+        try {
+          setReferralStats(JSON.parse(cachedRef));
+        } catch {
+          setReferralStats(createDefaultReferralStats());
+        }
+      } else {
+        setReferralStats(createDefaultReferralStats());
+      }
+
+      // Strictly reset & load cached hashrate tier for THIS wallet only (no global fallback)
+      const cachedHashrate = localStorage.getItem(`spike_hashrate_${norm}`);
+      if (cachedHashrate) {
+        try {
+          setHashrateInfo(JSON.parse(cachedHashrate));
+        } catch {
+          setHashrateInfo(createDefaultHashrateInfo());
+        }
+      } else {
+        setHashrateInfo(createDefaultHashrateInfo());
       }
 
       // Live sync direct & downline team partners from Cloud Firestore (works on static hosting & VPS)
       getReferralsFromFirestore(norm)
         .then((fsData) => {
-          if (fsData && (fsData.directPartners > 0 || fsData.downlinePartners > 0 || fsData.referralBonusTotal > 0 || fsData.milestoneRewardsClaimed > 0)) {
-            setReferralStats((prev: any) => ({
-              ...prev,
-              directPartners: Math.max(prev?.directPartners || 0, fsData.directPartners),
-              downlinePartners: Math.max(prev?.downlinePartners || 0, fsData.downlinePartners),
-              totalPartners: Math.max(prev?.totalPartners || 0, fsData.totalPartners),
-              activeDirectPartners: Math.max(prev?.activeDirectPartners || 0, fsData.activeDirectPartners || 0),
-              activeDownlinePartners: Math.max(prev?.activeDownlinePartners || 0, fsData.activeDownlinePartners || 0),
-              activeTotalPartners: Math.max(prev?.activeTotalPartners || 0, fsData.activeTotalPartners || 0),
-              levelCounts: fsData.levelCounts || prev?.levelCounts,
-              activeLevelCounts: fsData.activeLevelCounts || prev?.activeLevelCounts,
-              referrals: fsData.referrals,
-              referralBonusTotal: Math.max(prev?.referralBonusTotal || 0, fsData.referralBonusTotal || 0),
-              todayReferralBonus: Math.max(prev?.todayReferralBonus || 0, fsData.todayReferralBonus || 0),
-              todayMilestoneBonus: Math.max(prev?.todayMilestoneBonus || 0, fsData.todayMilestoneBonus || 0),
-              todayEarning: Math.max(prev?.todayEarning || 0, fsData.todayEarning || 0),
-              unlockedReferralLevels: Math.min(8, Math.max(prev?.activeDirectPartners || 0, fsData.activeDirectPartners || 0)),
-              milestoneRewardsClaimed: Math.max(prev?.milestoneRewardsClaimed || 0, fsData.milestoneRewardsClaimed || 0),
-            }));
-            if (fsData.hashrateInfo) {
-              setHashrateInfo((prev) => {
-                if (prev?.isCustomOverride && !fsData.hashrateInfo?.isCustomOverride) return prev;
-                if (fsData.hashrateInfo?.isCustomOverride) return fsData.hashrateInfo;
-                if (prev && prev.hashrate > (fsData.hashrateInfo?.hashrate || 0)) return prev;
-                return fsData.hashrateInfo || prev;
-              });
-              try {
-                localStorage.setItem('spike_hashrate_info', JSON.stringify(fsData.hashrateInfo));
-                localStorage.setItem(`spike_hashrate_${walletAddress.toLowerCase()}`, JSON.stringify(fsData.hashrateInfo));
-              } catch {}
-            }
+          if (isStaleRequest() || !fsData) return;
+          const fsHasActivity =
+            (fsData.directPartners || 0) > 0 ||
+            (fsData.downlinePartners || 0) > 0 ||
+            (fsData.referralBonusTotal || 0) > 0 ||
+            (fsData.milestoneRewardsClaimed || 0) > 0;
+
+          // If authoritative backend already loaded for THIS wallet and Firestore is empty, keep backend data.
+          // Otherwise set directly from Firestore for THIS wallet (never Math.max against a previous wallet).
+          if (!hasBackendReferralData || fsHasActivity) {
+            setReferralStats((prev: any) => {
+              if (!hasBackendReferralData) {
+                return {
+                  ...createDefaultReferralStats(),
+                  ...fsData,
+                  unlockedReferralLevels: Math.min(8, fsData.activeDirectPartners || 0),
+                };
+              }
+              return {
+                ...prev,
+                directPartners: Math.max(prev?.directPartners || 0, fsData.directPartners || 0),
+                downlinePartners: Math.max(prev?.downlinePartners || 0, fsData.downlinePartners || 0),
+                totalPartners: Math.max(prev?.totalPartners || 0, fsData.totalPartners || 0),
+                activeDirectPartners: Math.max(prev?.activeDirectPartners || 0, fsData.activeDirectPartners || 0),
+                activeDownlinePartners: Math.max(prev?.activeDownlinePartners || 0, fsData.activeDownlinePartners || 0),
+                activeTotalPartners: Math.max(prev?.activeTotalPartners || 0, fsData.activeTotalPartners || 0),
+                levelCounts: fsData.levelCounts || prev?.levelCounts,
+                activeLevelCounts: fsData.activeLevelCounts || prev?.activeLevelCounts,
+                referrals: (fsData.referrals?.length || 0) >= (prev?.referrals?.length || 0) ? fsData.referrals : prev?.referrals,
+                referralBonusTotal: Math.max(prev?.referralBonusTotal || 0, fsData.referralBonusTotal || 0),
+                todayReferralBonus: Math.max(prev?.todayReferralBonus || 0, fsData.todayReferralBonus || 0),
+                todayMilestoneBonus: Math.max(prev?.todayMilestoneBonus || 0, fsData.todayMilestoneBonus || 0),
+                todayEarning: Math.max(prev?.todayEarning || 0, fsData.todayEarning || 0),
+                unlockedReferralLevels: Math.min(8, Math.max(prev?.activeDirectPartners || 0, fsData.activeDirectPartners || 0)),
+                milestoneRewardsClaimed: Math.max(prev?.milestoneRewardsClaimed || 0, fsData.milestoneRewardsClaimed || 0),
+              };
+            });
+            try {
+              localStorage.setItem(`spike_referral_stats_${norm}`, JSON.stringify(fsData));
+            } catch {}
+          }
+
+          if (fsData.hashrateInfo && (!hasBackendHashrateData || fsData.hashrateInfo.isCustomOverride)) {
+            setHashrateInfo(fsData.hashrateInfo);
+            try {
+              localStorage.setItem(`spike_hashrate_${norm}`, JSON.stringify(fsData.hashrateInfo));
+            } catch {}
           }
         })
         .catch(() => {});
@@ -1097,6 +1158,7 @@ export default function App() {
       unsubscribeFirestore = onSnapshot(
         userDocRef,
         (snap) => {
+          if (isStaleRequest()) return;
           if (snap.exists()) {
             const fsData = snap.data();
             if (typeof fsData.balanceUsdt === 'number') {
@@ -1160,7 +1222,7 @@ export default function App() {
 
     const handleHashrateEvent = (e: Event) => {
       const customEvent = e as CustomEvent;
-      if (customEvent.detail && (!customEvent.detail.address || customEvent.detail.address.toLowerCase() === norm)) {
+      if (customEvent.detail?.address && customEvent.detail.address.toLowerCase() === norm) {
         if (customEvent.detail.hashrateInfo) {
           setHashrateInfo(customEvent.detail.hashrateInfo);
         }
@@ -1184,6 +1246,7 @@ export default function App() {
         return res.json();
       })
       .then((data) => {
+        if (isStaleRequest()) return;
         if (data && data.user) {
           const uBal = typeof data.user.balanceUsdt === 'number' ? data.user.balanceUsdt : null;
           const bBal = typeof data.user.balanceBnb === 'number' ? data.user.balanceBnb : null;
@@ -1306,24 +1369,27 @@ export default function App() {
         }
         // Set real referral stats
         if (data && data.referralStats) {
+          hasBackendReferralData = true;
           setReferralStats(data.referralStats);
           try {
             localStorage.setItem(`spike_referral_stats_${norm}`, JSON.stringify(data.referralStats));
           } catch {}
         }
-        // Set real hashrate tier info
+        // Set real hashrate tier info strictly for this wallet
         if (data && data.hashrateInfo) {
+          hasBackendHashrateData = true;
           setHashrateInfo(data.hashrateInfo);
           try {
-            localStorage.setItem('spike_hashrate_info', JSON.stringify(data.hashrateInfo));
             localStorage.setItem(`spike_hashrate_${norm}`, JSON.stringify(data.hashrateInfo));
           } catch {}
         }
       })
       .catch((err) => {
+        if (isStaleRequest()) return;
         console.warn('[App] Backend DB sync notice (Firebase fallback active):', err);
         fetchActiveMiningSession(walletAddress)
           .then((session) => {
+            if (isStaleRequest()) return;
             if (session && session.active) {
               try {
                 localStorage.setItem(`spike_mining_active_${norm}`, 'true');
@@ -1381,7 +1447,9 @@ export default function App() {
           return res.json();
         })
         .then((rData) => {
+          if (isStaleRequest()) return;
           if (rData && rData.stats) {
+            hasBackendReferralData = true;
             setReferralStats((prev: any) => {
               if (
                 !prev ||
@@ -1400,7 +1468,11 @@ export default function App() {
               return prev;
             });
             if (rData.stats.hashrateInfo) {
+              hasBackendHashrateData = true;
               setHashrateInfo(rData.stats.hashrateInfo);
+              try {
+                localStorage.setItem(`spike_hashrate_${norm}`, JSON.stringify(rData.stats.hashrateInfo));
+              } catch {}
             }
             try {
               localStorage.setItem(`spike_referral_stats_${norm}`, JSON.stringify(rData.stats));
@@ -1446,6 +1518,7 @@ export default function App() {
     window.addEventListener('spike_withdrawal_updated', handleWithdrawalEvent);
 
     return () => {
+      isCancelled = true;
       if (unsubscribeFirestore) unsubscribeFirestore();
       clearInterval(referralPollInterval);
       window.removeEventListener('focus', handleWindowFocus);
@@ -2117,25 +2190,39 @@ export default function App() {
     setRewards([]);
     setWalletBalance(initialUsdt);
     setWalletBNB(initialBnb);
+    setWalletSpk(() => {
+      try {
+        const cachedSpk = localStorage.getItem(`spike_onchain_spk_${norm}`);
+        return cachedSpk !== null && !isNaN(Number(cachedSpk)) ? Number(cachedSpk) : 0;
+      } catch {
+        return 0;
+      }
+    });
+    setWalletOnchainUsdt(0);
     const activeYield = initialNodes
       .filter((n) => n.status === 'mining')
       .reduce((acc, n) => acc + (n.hashrate * 39), 0);
     setDailyEarnings(+activeYield.toFixed(2));
 
-    // Initial Referral stats check (read cache first for zero latency)
-    let initRefStats: any = {
-      directPartners: 0,
-      downlinePartners: 0,
-      totalPartners: 0,
-      totalCommissions: 0,
-      referrals: [],
-      referredBy: null,
-    };
+    // Strictly reset Referral stats & Hashrate Tier for THIS wallet immediately (zero carry-over from previous wallet)
+    let initRefStats: any = createDefaultReferralStats();
     try {
       const cachedRef = localStorage.getItem(`spike_referral_stats_${norm}`);
       if (cachedRef) initRefStats = JSON.parse(cachedRef);
     } catch {}
     setReferralStats(initRefStats);
+
+    let initHashrate: HashrateLevelInfo = createDefaultHashrateInfo();
+    try {
+      const cachedHr = localStorage.getItem(`spike_hashrate_${norm}`);
+      if (cachedHr) initHashrate = JSON.parse(cachedHr);
+    } catch {}
+    setHashrateInfo(initHashrate);
+
+    // Update ref synchronously BEFORE async fetches so stale responses from the previous wallet are discarded
+    walletAddressRef.current = finalAddress;
+    isWalletConnectedRef.current = true;
+    const isStaleConnect = () => walletAddressRef.current.toLowerCase() !== norm;
 
     // Immediately fetch fresh referral stats (with Cloud Firestore direct fallback)
     fetch(`/api/referrals/stats/${finalAddress}`)
@@ -2146,47 +2233,37 @@ export default function App() {
         return r.json();
       })
       .then((d) => {
+        if (isStaleConnect()) return;
         if (d && d.stats) {
           setReferralStats(d.stats);
           try {
             localStorage.setItem(`spike_referral_stats_${norm}`, JSON.stringify(d.stats));
           } catch {}
+          if (d.stats.hashrateInfo) {
+            setHashrateInfo(d.stats.hashrateInfo);
+            try {
+              localStorage.setItem(`spike_hashrate_${norm}`, JSON.stringify(d.stats.hashrateInfo));
+            } catch {}
+          }
         }
       })
       .catch(async () => {
         try {
           const fsData = await getReferralsFromFirestore(finalAddress);
-          if (fsData && (fsData.directPartners > 0 || fsData.downlinePartners > 0 || fsData.referralBonusTotal > 0 || fsData.milestoneRewardsClaimed > 0)) {
-            setReferralStats((prev: any) => ({
-              ...prev,
-              directPartners: Math.max(prev?.directPartners || 0, fsData.directPartners),
-              downlinePartners: Math.max(prev?.downlinePartners || 0, fsData.downlinePartners),
-              totalPartners: Math.max(prev?.totalPartners || 0, fsData.totalPartners),
-              activeDirectPartners: Math.max(prev?.activeDirectPartners || 0, fsData.activeDirectPartners || 0),
-              activeDownlinePartners: Math.max(prev?.activeDownlinePartners || 0, fsData.activeDownlinePartners || 0),
-              activeTotalPartners: Math.max(prev?.activeTotalPartners || 0, fsData.activeTotalPartners || 0),
-              levelCounts: fsData.levelCounts || prev?.levelCounts,
-              activeLevelCounts: fsData.activeLevelCounts || prev?.activeLevelCounts,
-              referrals: fsData.referrals,
-              referralBonusTotal: Math.max(prev?.referralBonusTotal || 0, fsData.referralBonusTotal || 0),
-              todayReferralBonus: Math.max(prev?.todayReferralBonus || 0, fsData.todayReferralBonus || 0),
-              todayMilestoneBonus: Math.max(prev?.todayMilestoneBonus || 0, fsData.todayMilestoneBonus || 0),
-              todayEarning: Math.max(prev?.todayEarning || 0, fsData.todayEarning || 0),
-              unlockedReferralLevels: Math.min(8, Math.max(prev?.activeDirectPartners || 0, fsData.activeDirectPartners || 0)),
-              milestoneRewardsClaimed: Math.max(prev?.milestoneRewardsClaimed || 0, fsData.milestoneRewardsClaimed || 0),
-            }));
-            if (fsData.hashrateInfo) {
-              setHashrateInfo((prev) => {
-                if (prev?.isCustomOverride && !fsData.hashrateInfo?.isCustomOverride) return prev;
-                if (fsData.hashrateInfo?.isCustomOverride) return fsData.hashrateInfo;
-                if (prev && prev.hashrate > (fsData.hashrateInfo?.hashrate || 0)) return prev;
-                return fsData.hashrateInfo || prev;
-              });
-              try {
-                localStorage.setItem('spike_hashrate_info', JSON.stringify(fsData.hashrateInfo));
-                localStorage.setItem(`spike_hashrate_${finalAddress.toLowerCase()}`, JSON.stringify(fsData.hashrateInfo));
-              } catch {}
-            }
+          if (isStaleConnect() || !fsData) return;
+          setReferralStats({
+            ...createDefaultReferralStats(),
+            ...fsData,
+            unlockedReferralLevels: Math.min(8, fsData.activeDirectPartners || 0),
+          });
+          try {
+            localStorage.setItem(`spike_referral_stats_${norm}`, JSON.stringify(fsData));
+          } catch {}
+          if (fsData.hashrateInfo) {
+            setHashrateInfo(fsData.hashrateInfo);
+            try {
+              localStorage.setItem(`spike_hashrate_${norm}`, JSON.stringify(fsData.hashrateInfo));
+            } catch {}
           }
         } catch {}
       });
@@ -2207,6 +2284,7 @@ export default function App() {
     // Authoritatively hydrate 24-hour mining session and rigs across disconnects/reconnects
     fetchActiveMiningSession(finalAddress)
       .then((session) => {
+        if (isStaleConnect()) return;
         if (session && session.active && session.startTime) {
           try {
             localStorage.setItem(`spike_cycle_start_${norm}`, String(session.startTime));
@@ -2526,20 +2604,19 @@ export default function App() {
     setNodes([]);
     setRewards([]);
     setWalletBalance(0);
+    setWalletBNB(0);
+    setWalletSpk(0);
+    setWalletOnchainUsdt(0);
     setDailyEarnings(0);
-    setReferralStats({
-      directPartners: 0,
-      downlinePartners: 0,
-      totalPartners: 0,
-      totalCommissions: 0,
-      referrals: [],
-    });
+    setReferralStats(createDefaultReferralStats());
+    setHashrateInfo(createDefaultHashrateInfo());
     setActiveTab('home');
     try {
       localStorage.removeItem('spike_wallet_connected');
       localStorage.removeItem('spike_wallet_address');
       localStorage.removeItem('spike_balance_usdt');
       localStorage.removeItem('spike_balance_bnb');
+      localStorage.removeItem('spike_hashrate_info');
       clearAdminSession();
       setAdminAuthTick((t) => t + 1);
       localStorage.setItem('spike_active_tab', 'home');

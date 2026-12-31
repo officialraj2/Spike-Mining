@@ -221,7 +221,6 @@ export const AdminView: React.FC<AdminViewProps> = ({
             })
           );
           localStorage.setItem(`spike_hashrate_${cleanAddr}`, JSON.stringify(info));
-          localStorage.setItem('spike_hashrate_info', JSON.stringify(info));
         } catch {}
 
         setHashrateBannerMsg({
