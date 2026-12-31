@@ -186,6 +186,7 @@ export const GoldenHawkMiningSection: React.FC<GoldenHawkMiningSectionProps> = (
       setSharesCount(0);
       return;
     }
+    let isCancelled = false;
     const norm = walletAddress.toLowerCase();
     const stored = localStorage.getItem(`spike_cycle_start_${norm}`);
     const isAct = localStorage.getItem(`spike_mining_active_${norm}`) === 'true';
@@ -196,11 +197,27 @@ export const GoldenHawkMiningSection: React.FC<GoldenHawkMiningSectionProps> = (
       setSecondsRemaining(Math.max(0, 86400 - elapsed));
       setHasDeposited5Usdt(true);
     } else if (isAct) {
+      setCycleStartTime(0);
+      setSecondsRemaining(86400);
       setHasDeposited5Usdt(true);
+    } else {
+      // Strictly clear previous wallet's mining state when switching to a fresh/inactive wallet
+      setCycleStartTime(0);
+      setSecondsRemaining(86400);
+      setHasDeposited5Usdt(false);
     }
+
+    // Reset accumulated rewards & shares strictly to THIS wallet's cache (or 0)
+    const cachedSpk = localStorage.getItem(`spike_accumulated_spk_${norm}`);
+    setAccumulatedSpike(cachedSpk && !isNaN(Number(cachedSpk)) ? Number(cachedSpk) : 0);
+    const cachedUsdt = localStorage.getItem(`spike_accumulated_usdt_${norm}`);
+    setAccumulatedUsdt(cachedUsdt && !isNaN(Number(cachedUsdt)) ? Number(cachedUsdt) : 0);
+    const cachedShares = localStorage.getItem(`spike_mining_shares_${norm}`);
+    setSharesCount(cachedShares && !isNaN(Number(cachedShares)) ? Number(cachedShares) : 0);
 
     // Authoritative check from database & Firestore so disconnects/reconnects and completed 24h cycles stay intact
     fetchActiveMiningSession(walletAddress).then((session) => {
+      if (isCancelled) return;
       if (session && session.active) {
         setHasDeposited5Usdt(true);
         if (session.startTime > 0) {
@@ -218,14 +235,9 @@ export const GoldenHawkMiningSection: React.FC<GoldenHawkMiningSectionProps> = (
       }
     }).catch(() => {});
 
-    const cachedSpk = localStorage.getItem(`spike_accumulated_spk_${norm}`);
-    if (cachedSpk && !isNaN(Number(cachedSpk))) {
-      setAccumulatedSpike(Number(cachedSpk));
-    }
-    const cachedUsdt = localStorage.getItem(`spike_accumulated_usdt_${norm}`);
-    if (cachedUsdt && !isNaN(Number(cachedUsdt))) {
-      setAccumulatedUsdt(Number(cachedUsdt));
-    }
+    return () => {
+      isCancelled = true;
+    };
   }, [walletAddress]);
 
   // Real-time 24-hour countdown ticker

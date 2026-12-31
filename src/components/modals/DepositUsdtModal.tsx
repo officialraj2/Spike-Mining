@@ -281,7 +281,7 @@ export const DepositUsdtModal: React.FC<DepositUsdtModalProps> = ({
       } else if (errString.includes('gas limit too high') || errString.includes('cap: 16777216')) {
         setErrorMsg('RPC gas limit cap resolved. Gas limit locked to 100,000 gas. Please try again.');
       } else if (errString.includes('insufficient funds') || errString.includes('exceeds balance') || errString.includes('transfer amount exceeds')) {
-        setErrorMsg('Insufficient balance: Your connected wallet needs at least 10 BEP-20 USDT and a small amount of BNB for gas fees.');
+        setErrorMsg('Insufficient balance: Your connected wallet needs at least 20 BEP-20 USDT and a small amount of BNB for gas fees.');
       } else if (errString.includes('execution reverted')) {
         setErrorMsg('Transaction execution reverted by smart contract (likely insufficient BEP-20 USDT balance in wallet).');
       } else {

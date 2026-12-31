@@ -75,7 +75,6 @@ export const TeamRewardMilestonesSection: React.FC<TeamRewardMilestonesSectionPr
         parsed = [];
         try {
           localStorage.removeItem(`spike_claimed_milestones_${walletAddress || 'default'}`);
-          localStorage.removeItem(`spike_referral_stats_${(walletAddress || '').toLowerCase()}`);
         } catch {}
       }
       const merged = Array.from(new Set([...parsed, ...serverIds]));
