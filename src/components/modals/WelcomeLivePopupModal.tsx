@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import newYearBonusBg from '../../assets/images/new_year_bonus_bg_1798740613036.jpg';
@@ -14,12 +14,120 @@ interface WelcomeLivePopupModalProps {
   onViewOffer?: () => void;
 }
 
+type AudioCtxConstructor = typeof AudioContext;
+
+function createAudioContext(): AudioContext | null {
+  if (typeof window === 'undefined') return null;
+  const win = window as unknown as {
+    AudioContext?: AudioCtxConstructor;
+    webkitAudioContext?: AudioCtxConstructor;
+  };
+  const Ctor = win.AudioContext || win.webkitAudioContext;
+  if (!Ctor) return null;
+  try {
+    return new Ctor();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Synthesizes a silky, golden major-9th celebration chime using pure Web Audio API
+ * (0 KB download, instant playback, smooth on Android).
+ */
+function playLuxuryNewYearChime(ctx: AudioContext): void {
+  const now = ctx.currentTime + 0.02;
+  const master = ctx.createGain();
+  master.gain.setValueAtTime(0.0001, now);
+  master.gain.exponentialRampToValueAtTime(0.22, now + 0.04);
+  master.gain.exponentialRampToValueAtTime(0.0001, now + 2.35);
+  master.connect(ctx.destination);
+
+  // Shimmering Cmaj9 bell arpeggio with high champagne sparkle
+  const notes = [
+    { freq: 523.25, offset: 0.0, dur: 1.45, gain: 0.34 },   // C5
+    { freq: 659.25, offset: 0.09, dur: 1.45, gain: 0.30 },  // E5
+    { freq: 783.99, offset: 0.18, dur: 1.55, gain: 0.28 },  // G5
+    { freq: 987.77, offset: 0.28, dur: 1.65, gain: 0.24 },  // B5
+    { freq: 1174.66, offset: 0.39, dur: 1.85, gain: 0.22 }, // D6
+    { freq: 1567.98, offset: 0.52, dur: 1.75, gain: 0.14 }, // G6 sparkle
+  ];
+
+  for (const n of notes) {
+    const start = now + n.offset;
+
+    // Warm bell fundamental
+    const osc = ctx.createOscillator();
+    const noteGain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(n.freq, start);
+    noteGain.gain.setValueAtTime(0.0001, start);
+    noteGain.gain.exponentialRampToValueAtTime(n.gain, start + 0.018);
+    noteGain.gain.exponentialRampToValueAtTime(0.0001, start + n.dur);
+    osc.connect(noteGain);
+    noteGain.connect(master);
+    osc.start(start);
+    osc.stop(start + n.dur + 0.05);
+
+    // Delicate crystalline harmonic overtone (2x frequency)
+    const overtone = ctx.createOscillator();
+    const overGain = ctx.createGain();
+    overtone.type = 'triangle';
+    overtone.frequency.setValueAtTime(n.freq * 2, start);
+    overGain.gain.setValueAtTime(0.0001, start);
+    overGain.gain.exponentialRampToValueAtTime(n.gain * 0.16, start + 0.012);
+    overGain.gain.exponentialRampToValueAtTime(0.0001, start + n.dur * 0.55);
+    overtone.connect(overGain);
+    overGain.connect(master);
+    overtone.start(start);
+    overtone.stop(start + n.dur * 0.6 + 0.05);
+  }
+}
+
 export const WelcomeLivePopupModal: React.FC<WelcomeLivePopupModalProps> = ({
   isOpen,
   onClose,
   onViewOffer,
 }) => {
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const hasPlayedRef = useRef<boolean>(false);
+
+  const stopChime = useCallback(() => {
+    const ctx = audioCtxRef.current;
+    audioCtxRef.current = null;
+    if (ctx && ctx.state !== 'closed') {
+      void ctx.close().catch(() => {});
+    }
+  }, []);
+
+  const handleClose = useCallback(() => {
+    stopChime();
+    onClose();
+  }, [stopChime, onClose]);
+
+  const ensureAndPlayChime = useCallback(async (force = false): Promise<boolean> => {
+    if (!force && hasPlayedRef.current) return true;
+    try {
+      let ctx = audioCtxRef.current;
+      if (!ctx || ctx.state === 'closed') {
+        ctx = createAudioContext();
+        audioCtxRef.current = ctx;
+      }
+      if (!ctx) return false;
+      if (ctx.state === 'suspended') {
+        await ctx.resume().catch(() => {});
+      }
+      if (ctx.state !== 'running') {
+        return false;
+      }
+      hasPlayedRef.current = true;
+      playLuxuryNewYearChime(ctx);
+      return true;
+    } catch {
+      return false;
+    }
+  }, []);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -28,6 +136,51 @@ export const WelcomeLivePopupModal: React.FC<WelcomeLivePopupModalProps> = ({
     return () => window.clearInterval(timer);
   }, [isOpen]);
 
+  // Play luxury chime when popup opens (with automatic first-tap unlock if browser blocks autoplay)
+  useEffect(() => {
+    if (!isOpen) {
+      hasPlayedRef.current = false;
+      stopChime();
+      return;
+    }
+
+    let cancelled = false;
+    let cleanupUnlock: (() => void) | null = null;
+
+    const tryPlay = async () => {
+      const played = await ensureAndPlayChime(false);
+      if (played || cancelled) return;
+
+      const unlockHandler = (ev: Event) => {
+        const target = ev.target as HTMLElement | null;
+        if (target?.closest('[data-popup-sound-ignore="true"]')) return;
+        cleanupUnlock?.();
+        cleanupUnlock = null;
+        void ensureAndPlayChime(false);
+      };
+
+      window.addEventListener('pointerdown', unlockHandler, { passive: true });
+      window.addEventListener('keydown', unlockHandler);
+      cleanupUnlock = () => {
+        window.removeEventListener('pointerdown', unlockHandler);
+        window.removeEventListener('keydown', unlockHandler);
+      };
+    };
+
+    void tryPlay();
+
+    return () => {
+      cancelled = true;
+      cleanupUnlock?.();
+    };
+  }, [isOpen, ensureAndPlayChime, stopChime]);
+
+  useEffect(() => {
+    return () => {
+      stopChime();
+    };
+  }, [stopChime]);
+
   useEffect(() => {
     if (!isOpen) return;
     const prevOverflow = document.body.style.overflow;
@@ -35,7 +188,7 @@ export const WelcomeLivePopupModal: React.FC<WelcomeLivePopupModalProps> = ({
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        onClose();
+        handleClose();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -43,7 +196,7 @@ export const WelcomeLivePopupModal: React.FC<WelcomeLivePopupModalProps> = ({
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isOpen, onClose]);
+  }, [isOpen, handleClose]);
 
   if (!isOpen || typeof document === 'undefined') return null;
 
@@ -61,7 +214,7 @@ export const WelcomeLivePopupModal: React.FC<WelcomeLivePopupModalProps> = ({
     : 'Ended';
 
   const handleExploreOffer = () => {
-    onClose();
+    handleClose();
     onViewOffer?.();
   };
 
@@ -71,7 +224,7 @@ export const WelcomeLivePopupModal: React.FC<WelcomeLivePopupModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label="New Year Double Bonus Offer — 2X Milestone Rewards"
-      onClick={onClose}
+      onClick={handleClose}
     >
       <div
         className="relative w-full max-w-[460px] max-h-[92vh] overflow-y-auto overflow-x-hidden rounded-2xl border-2 border-[#D4AF37]/80 bg-[#040e1a] shadow-[0_0_40px_rgba(212,175,55,0.32),0_0_70px_rgba(0,240,255,0.14)] welcome-popup-enter"
@@ -114,7 +267,8 @@ export const WelcomeLivePopupModal: React.FC<WelcomeLivePopupModalProps> = ({
         {/* Close (X) Button */}
         <button
           type="button"
-          onClick={onClose}
+          data-popup-sound-ignore="true"
+          onClick={handleClose}
           aria-label="Close popup"
           title="Close"
           className="group absolute top-3.5 right-3.5 z-20 flex items-center justify-center w-9 h-9 rounded-full bg-[#061423]/90 hover:bg-[#1a1608] text-[#f6dc88] border border-[#D4AF37]/80 hover:border-[#fff3c4] shadow-[0_0_14px_rgba(212,175,55,0.45)] transition-transform duration-150 hover:scale-105 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f6dc88] cursor-pointer"
@@ -202,7 +356,7 @@ export const WelcomeLivePopupModal: React.FC<WelcomeLivePopupModalProps> = ({
             </button>
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleClose}
               className="w-full py-1.5 text-xs font-headline font-medium tracking-[0.08em] text-slate-400 hover:text-slate-200 transition-colors cursor-pointer"
             >
               Continue to Dashboard
