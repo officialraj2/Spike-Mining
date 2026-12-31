@@ -17,6 +17,7 @@ import {
   isMasterWalletHashMatch,
 } from '../../services/adminAuth';
 import { TEAM_MILESTONE_TIERS } from '../../data/mockData';
+import { SpikeV2ControlPanelView } from './SpikeV2ControlPanelView';
 
 // Safe JSON parser helper to prevent "Unexpected end of JSON input" errors
 async function safeJsonParse(res: Response): Promise<any> {
@@ -62,7 +63,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
   const isEffectiveMaster = Boolean(isAdmin && isMasterUser);
 
   const [activeSubTab, setActiveSubTab] = useState<
-    'master' | 'overview' | 'claims' | 'withdrawals' | 'users' | 'nodes' | 'transactions' | 'settings' | 'database'
+    'master' | 'overview' | 'claims' | 'withdrawals' | 'users' | 'nodes' | 'transactions' | 'settings' | 'database' | 'spikev2'
   >(isMasterUser ? 'master' : 'overview');
 
   // Admin Claim Tracker State
@@ -1704,6 +1705,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
           { id: 'transactions', label: 'Ledger & Transactions', icon: 'receipt_long', count: transactions.length },
           { id: 'settings', label: 'System Settings & Yield', icon: 'tune' },
           { id: 'database', label: 'Database Health & Audit Logs', icon: 'database', count: auditLogs.length },
+          { id: 'spikev2', label: 'Spike V2 CP', icon: 'layers', badge: 'V2' },
         ].map((tab) => {
           const isActive = activeSubTab === tab.id;
           return (
@@ -1717,6 +1719,8 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     : 'bg-[#1c2b3b] text-[#00F0FF] border border-[#00F0FF]/30 shadow-[0_0_15px_rgba(0,240,255,0.1)]'
                   : tab.id === 'master'
                   ? 'text-[#D4AF37] hover:text-white hover:bg-[#122130] border border-[#D4AF37]/30'
+                  : tab.id === 'spikev2'
+                  ? 'text-[#7df4ff] hover:text-white hover:bg-[#122130] border border-[#00F0FF]/25'
                   : 'text-[#94a3b8] hover:text-white hover:bg-[#122130]'
               }`}
             >
@@ -4393,6 +4397,16 @@ export const AdminView: React.FC<AdminViewProps> = ({
             </div>
           </div>
         </div>
+      )}
+
+      {/* ============================================================
+          TAB CONTENT: SPIKE V2 CONTROL PANEL (SIMULATION + TESTNET READ-ONLY)
+         ============================================================ */}
+      {activeSubTab === 'spikev2' && (
+        <SpikeV2ControlPanelView
+          liveMasterWallet={settings?.masterWalletAddresses?.[0]}
+          onNotify={onNotify}
+        />
       )}
 
 

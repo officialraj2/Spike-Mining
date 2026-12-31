@@ -869,62 +869,63 @@ export const GoldenHawkMiningSection: React.FC<GoldenHawkMiningSectionProps> = (
   return (
     <div className="space-y-6 sm:space-y-8 w-full">
       {/* ============================================================
-          SECTION 1: THE ROTATING 3D MINING MEDALLION SHOWPIECE
-          (The user requested to ONLY keep the mining logo rotation in this section)
+          SECTION 1A: SPIKE APEX MINING MEDALLION HEADER BOX
+          (Separate box; "Live 3D Medallion Hashrate Core" badge removed)
+         ============================================================ */}
+      <section
+        className={`relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#081829] via-[#0d2238] to-[#071626] border-2 px-6 sm:px-10 py-6 sm:py-8 transition-all flex flex-col items-center justify-center text-center gap-3 ${
+          christmasThemeEnabled
+            ? CHRISTMAS_SNOW_CARD_CLASS
+            : 'border-[#D4AF37]/65 shadow-[0_0_40px_rgba(212,175,55,0.28)] animate-box-glow-gold'
+        }`}
+      >
+        <ChristmasCardBackdrop enabled={christmasThemeEnabled} index={0} objectPosition="object-[50%_25%]" />
+        {!christmasThemeEnabled && (
+          <>
+            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(212,175,55,0.18)_0%,transparent_70%)] pointer-events-none" />
+            <div className="absolute -left-24 -top-24 w-64 h-64 bg-[#D4AF37]/15 rounded-full blur-[90px] pointer-events-none" />
+            <div className="absolute -right-24 -bottom-24 w-64 h-64 bg-[#00F0FF]/12 rounded-full blur-[90px] pointer-events-none" />
+          </>
+        )}
+
+        <div className="relative z-10 flex items-center justify-center gap-3">
+          <span className="material-symbols-outlined text-[22px] sm:text-[26px] text-[#D4AF37] animate-pulse">
+            token
+          </span>
+          <h2 className="text-xl sm:text-2xl md:text-3xl lg:text-4xl font-extrabold font-headline tracking-tight text-white select-none">
+            <span className="animate-shining-text">SPIKE Apex Mining Medallion</span>
+          </h2>
+          <span className="material-symbols-outlined text-[22px] sm:text-[26px] text-[#00F0FF] animate-pulse">
+            cyclone
+          </span>
+        </div>
+
+        <p className={`relative z-10 text-xs sm:text-sm max-w-xl leading-relaxed ${christmasThemeEnabled ? 'text-white' : 'text-[#94a3b8]'}`}>
+          Multi-dimensional orbital validator matrix with 3D rotation physics running at 10X Turbo speed.
+        </p>
+      </section>
+
+      {/* ============================================================
+          SECTION 1B: THE ROTATING 3D MINING RING BOX
+          (Dedicated separate box for the mining ring & orbital stage)
          ============================================================ */}
       <section
         className={`relative overflow-hidden rounded-3xl bg-gradient-to-b from-[#071322] via-[#0a1a2e] to-[#040e1a] border-2 p-6 sm:p-10 transition-all ${
           christmasThemeEnabled
             ? CHRISTMAS_SNOW_CARD_CLASS
-            : 'border-[#D4AF37]/60 shadow-[0_0_50px_rgba(212,175,55,0.3)] animate-box-glow-gold'
+            : 'border-[#00F0FF]/45 shadow-[0_0_45px_rgba(0,240,255,0.2)]'
         }`}
       >
-        <ChristmasCardBackdrop enabled={christmasThemeEnabled} index={0} objectPosition="object-[50%_35%]" />
+        <ChristmasCardBackdrop enabled={christmasThemeEnabled} index={2} objectPosition="object-[50%_40%]" />
         {/* Background Energy Glows (hidden in Christmas snow theme) */}
         {!christmasThemeEnabled && (
           <>
-            <div className="absolute -top-32 -left-32 w-96 h-96 bg-[#D4AF37]/15 rounded-full blur-[110px] pointer-events-none" />
+            <div className="absolute -top-32 -left-32 w-96 h-96 bg-[#D4AF37]/12 rounded-full blur-[110px] pointer-events-none" />
             <div className="absolute -bottom-32 -right-32 w-96 h-96 bg-[#00F0FF]/15 rounded-full blur-[110px] pointer-events-none" />
             <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full h-full bg-[radial-gradient(ellipse_at_center,rgba(0,240,255,0.06)_0%,transparent_70%)] pointer-events-none" />
             <div className="absolute inset-0 bg-[linear-gradient(to_right,#1c2b3b15_1px,transparent_1px),linear-gradient(to_bottom,#1c2b3b15_1px,transparent_1px)] bg-[size:24px_24px] pointer-events-none" />
           </>
         )}
-
-        {/* Section Header: Centered & Prestigious */}
-        <div className="relative z-10 flex flex-col items-center justify-center text-center space-y-2 pb-6">
-          <div className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#0d1f30]/90 border text-xs font-mono text-[#D4AF37] ${christmasThemeEnabled ? 'border-white/60 shadow-[0_0_14px_rgba(255,255,255,0.18)]' : 'border-[#D4AF37]/50 shadow-[0_0_15px_rgba(212,175,55,0.2)]'}`}>
-            <span className="w-2 h-2 rounded-full bg-[#D4AF37] animate-pulse" />
-            <span className="font-bold tracking-wider uppercase">Live 3D Medallion Hashrate Core</span>
-            <span className={christmasThemeEnabled ? 'text-white/70' : 'text-[#94a3b8]/60'}>|</span>
-            <span className="text-[#00F0FF] font-semibold">{is24hComplete ? '24H CYCLE COMPLETE' : isActivelyMining ? 'HASHING LIVE' : 'STANDBY'}</span>
-          </div>
-
-          {/* Rectangle Box with Outer Glow & Animation */}
-          <div
-            className={`relative overflow-hidden px-6 sm:px-10 py-3 sm:py-3.5 rounded-2xl bg-gradient-to-r from-[#081829]/95 via-[#0d2238]/90 to-[#071626]/95 border-2 transition-all flex items-center justify-center gap-3 ${
-              christmasThemeEnabled
-                ? 'border-white/75 shadow-[0_0_20px_rgba(255,255,255,0.22)]'
-                : 'border-[#D4AF37]/70 shadow-[0_0_30px_rgba(212,175,55,0.4)] animate-box-glow-gold'
-            }`}
-          >
-            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(212,175,55,0.18)_0%,transparent_70%)] pointer-events-none" />
-
-            <span className="material-symbols-outlined text-[20px] sm:text-[24px] text-[#D4AF37] animate-pulse">
-              token
-            </span>
-
-            <h2 className="relative z-10 text-xl sm:text-2xl md:text-3xl lg:text-4xl font-extrabold font-headline tracking-tight text-white select-none">
-              <span className="animate-shining-text">SPIKE Apex Mining Medallion</span>
-            </h2>
-
-            <span className="material-symbols-outlined text-[20px] sm:text-[24px] text-[#00F0FF] animate-pulse">
-              cyclone
-            </span>
-          </div>
-          <p className={`text-xs sm:text-sm max-w-xl leading-relaxed ${christmasThemeEnabled ? 'text-white' : 'text-[#94a3b8]'}`}>
-            Multi-dimensional orbital validator matrix with 3D rotation physics running at 10X Turbo speed.
-          </p>
-        </div>
 
         {/* Center 3D Logo Rotation Stage */}
         <div className="relative z-10 flex flex-col items-center justify-center select-none py-4 sm:py-6">
@@ -1161,25 +1162,8 @@ export const GoldenHawkMiningSection: React.FC<GoldenHawkMiningSectionProps> = (
             </svg>
           </div>
 
-          {/* Dynamic Flight HUD Indicator */}
-          <div className="mt-4 text-center space-y-1.5">
-            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#D4AF37]/15 border border-[#D4AF37]/40 text-xs font-mono font-bold text-[#D4AF37] shadow-sm">
-              <span className="material-symbols-outlined text-[15px] animate-bounce text-[#D4AF37]">
-                auto_awesome
-              </span>
-              <span>
-                {strikeNotice ||
-                  (is24hComplete
-                    ? '⚡ 24H CYCLE FINISHED · MINING STOPPED (CLAIM REWARD TO RESUME)'
-                    : isActivelyMining
-                    ? `⚡ MINING ACTIVE · ${activeHashrate} ${activeUnit} [${activeLevel}] · TARGET: 1 SPK in ${targetDays}d`
-                    : 'MINING PAUSED · CORE ON STANDBY')}
-              </span>
-              <span className="material-symbols-outlined text-[15px] animate-bounce text-[#D4AF37]">
-                auto_awesome
-              </span>
-            </div>
-
+          {/* Protocol Tier & Block Line */}
+          <div className="mt-4 text-center">
             <div className={`text-xs ${mutedSlate} font-mono`}>
               Validator Protocol Tier: <strong className="text-white">{activeLevel}</strong> · Block #{currentBlock.toLocaleString()} Verified ({lastBlockTime})
             </div>
@@ -1188,8 +1172,37 @@ export const GoldenHawkMiningSection: React.FC<GoldenHawkMiningSectionProps> = (
       </section>
 
       {/* ============================================================
-          SECTION 2: 24-HOUR MINING LOOT & REWARD CLAIM STATION
-          (Dedicated separate section for claiming mined SPK rewards)
+          SECTION 2A: 24-HOUR MINING LOOT & REWARD CLAIM STATION HEADER BOX
+          (Separate box; $ icon & Nodescan Smart Routing badge removed)
+         ============================================================ */}
+      <section
+        className={`relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#081729] via-[#0d2238] to-[#061526] border-2 px-6 sm:px-8 py-5 sm:py-6 transition-all text-center ${
+          christmasThemeEnabled
+            ? CHRISTMAS_SNOW_CARD_CLASS
+            : 'border-[#00F0FF]/50 shadow-[0_0_30px_rgba(0,240,255,0.2)]'
+        }`}
+      >
+        <ChristmasCardBackdrop enabled={christmasThemeEnabled} index={1} objectPosition="object-[50%_50%]" />
+        {!christmasThemeEnabled && (
+          <>
+            <div className="absolute -left-20 -top-20 w-56 h-56 bg-[#00F0FF]/12 rounded-full blur-[80px] pointer-events-none" />
+            <div className="absolute -right-20 -bottom-20 w-56 h-56 bg-[#D4AF37]/10 rounded-full blur-[80px] pointer-events-none" />
+          </>
+        )}
+
+        <div className="relative z-10 space-y-1.5">
+          <h3 className="text-lg sm:text-xl md:text-2xl font-bold font-headline text-white tracking-tight">
+            24-Hour Mining Loot &amp; Reward Claim Station
+          </h3>
+          <p className={`text-xs sm:text-sm ${mutedSlate} font-body`}>
+            Auto-accruing BEP-20 SPIKE yield. Claim tokens to route directly via Nodescan V3.
+          </p>
+        </div>
+      </section>
+
+      {/* ============================================================
+          SECTION 2B: REWARD CLAIM & YIELD ACTION BOX
+          (Dedicated separate box for available mined reward & claim controls)
          ============================================================ */}
       <section
         className={`relative overflow-hidden rounded-3xl bg-gradient-to-b from-[#081729] via-[#0b1f35] to-[#061220] border-2 p-6 sm:p-8 transition-all space-y-6 ${
@@ -1198,7 +1211,7 @@ export const GoldenHawkMiningSection: React.FC<GoldenHawkMiningSectionProps> = (
             : 'border-[#00F0FF]/50 shadow-[0_0_35px_rgba(0,240,255,0.22)] animate-box-glow-cyan'
         }`}
       >
-        <ChristmasCardBackdrop enabled={christmasThemeEnabled} index={1} objectPosition="object-[50%_55%]" />
+        <ChristmasCardBackdrop enabled={christmasThemeEnabled} index={2} objectPosition="object-[50%_55%]" />
         {/* Ambient Top Glow (hidden in Christmas snow theme) */}
         {!christmasThemeEnabled && (
           <>
@@ -1206,28 +1219,6 @@ export const GoldenHawkMiningSection: React.FC<GoldenHawkMiningSectionProps> = (
             <div className="absolute -bottom-24 -left-24 w-80 h-80 bg-[#D4AF37]/10 rounded-full blur-[100px] pointer-events-none" />
           </>
         )}
-
-        {/* Section Header */}
-        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#1c3852]/80 pb-4">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#00F0FF]/15 border border-[#00F0FF]/40 text-[#00F0FF] flex items-center justify-center shadow-[0_0_15px_rgba(0,240,255,0.25)]">
-              <span className="material-symbols-outlined text-[22px]">paid</span>
-            </div>
-            <div>
-              <h3 className="text-lg sm:text-xl font-bold font-headline text-white tracking-tight">
-                24-Hour Mining Loot &amp; Reward Claim Station
-              </h3>
-              <p className={`text-xs ${mutedSlate} font-body`}>
-                Auto-accruing BEP-20 SPIKE yield. Claim tokens to route directly via Nodescan V3.
-              </p>
-            </div>
-          </div>
-
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#0a1828] border border-[#00F0FF]/30 text-xs font-mono text-[#00F0FF] self-start sm:self-center">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#00F0FF] animate-pulse" />
-            <span>Nodescan Smart Routing</span>
-          </div>
-        </div>
 
         {/* Main Yield Numbers & Primary Action Button */}
         <div className="relative z-10 grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
