@@ -888,17 +888,9 @@ export const GoldenHawkMiningSection: React.FC<GoldenHawkMiningSectionProps> = (
           </>
         )}
 
-        <div className="relative z-10 flex items-center justify-center gap-3">
-          <span className="material-symbols-outlined text-[22px] sm:text-[26px] text-[#D4AF37] animate-pulse">
-            token
-          </span>
-          <h2 className="text-xl sm:text-2xl md:text-3xl lg:text-4xl font-extrabold font-headline tracking-tight text-white select-none">
-            <span className="animate-shining-text">SPIKE Apex Mining Medallion</span>
-          </h2>
-          <span className="material-symbols-outlined text-[22px] sm:text-[26px] text-[#00F0FF] animate-pulse">
-            cyclone
-          </span>
-        </div>
+        <h2 className="relative z-10 text-xl sm:text-2xl md:text-3xl lg:text-4xl font-extrabold font-headline tracking-tight text-white select-none">
+          <span className="animate-shining-text">Welcome to The Spike Apex Mining Medallion</span>
+        </h2>
 
         <p className={`relative z-10 text-xs sm:text-sm max-w-xl leading-relaxed ${christmasThemeEnabled ? 'text-white' : 'text-[#94a3b8]'}`}>
           Multi-dimensional orbital validator matrix with 3D rotation physics running at 10X Turbo speed.
