@@ -1266,10 +1266,6 @@ export const GoldenHawkMiningSection: React.FC<GoldenHawkMiningSectionProps> = (
         <div className="relative z-10 grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
           {/* Yield Display */}
           <div className="md:col-span-7 space-y-1.5">
-            <div className={`text-xs ${mutedText} font-body font-semibold uppercase tracking-wider flex items-center gap-2`}>
-              <span className="material-symbols-outlined text-[15px] text-[#D4AF37]">toll</span>
-              <span>Available Mined Reward</span>
-            </div>
 
             <div className="flex flex-wrap items-baseline gap-2.5">
               <span className="text-3xl sm:text-4xl lg:text-5xl font-extrabold font-headline tracking-tight tabular-nums text-transparent bg-clip-text bg-gradient-to-r from-white via-[#ffe088] to-[#D4AF37]">
@@ -1280,10 +1276,6 @@ export const GoldenHawkMiningSection: React.FC<GoldenHawkMiningSectionProps> = (
                 ≈ ${currentMinedUsdt.toFixed(4)} USDT
               </span>
             </div>
-
-            <p className={`text-xs ${mutedText} font-body pt-1`}>
-              Yield is computed every second by Stratum Hashrate Core and locked until claimed or cycle completes.
-            </p>
           </div>
 
           {/* Action / Claim Button */}
@@ -1312,10 +1304,6 @@ export const GoldenHawkMiningSection: React.FC<GoldenHawkMiningSectionProps> = (
                     Mining Active · Stops in <strong className="text-white font-bold font-mono">{formatCountdown(secondsRemaining)}</strong>
                   </span>
                 </button>
-
-                <div className={`text-xs font-body ${mutedText} text-center md:text-right`}>
-                  Auto-stops at 24h · Claim rewards to restart mining
-                </div>
 
                 {/* Clean and elegant tester shortcut - ONLY visible to Root / Master Wallet */}
                 {isRootWalletUser && (
