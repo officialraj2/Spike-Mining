@@ -23,6 +23,7 @@
   --color-secondary-fixed: #7df4ff;
 
   --font-headline: 'Outfit', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-luxury: 'Cinzel', 'Outfit', Georgia, serif;
   --font-body: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', monospace;
 }
@@ -572,6 +573,64 @@
 
 .animate-box-glow-blue {
   animation: boxGlowBluePulse 3.5s ease-in-out infinite 0.5s;
+}
+
+/* Mobile / Android WebView Performance Optimization:
+   Animating box-shadow every frame forces full CPU repaints on mobile GPUs.
+   Switch glow animations to static crisp glows on mobile/touch screens while
+   keeping the exact same neon look & silky 60 FPS scrolling. */
+@media (max-width: 768px), (hover: none) and (pointer: coarse) {
+  .animate-box-glow-cyan {
+    animation: none;
+    border-color: rgba(0, 240, 255, 0.55);
+    box-shadow: 0 0 18px rgba(0, 240, 255, 0.22);
+  }
+  .animate-box-glow-gold {
+    animation: none;
+    border-color: rgba(212, 175, 55, 0.58);
+    box-shadow: 0 0 18px rgba(212, 175, 55, 0.22);
+  }
+  .animate-box-glow-hybrid {
+    animation: none;
+    border-color: rgba(0, 240, 255, 0.5);
+    box-shadow: 0 0 18px rgba(0, 240, 255, 0.18), 0 0 28px rgba(212, 175, 55, 0.14);
+  }
+  .animate-box-glow-emerald {
+    animation: none;
+    border-color: rgba(16, 185, 129, 0.55);
+    box-shadow: 0 0 16px rgba(16, 185, 129, 0.2);
+  }
+  .animate-box-glow-purple {
+    animation: none;
+    border-color: rgba(168, 85, 247, 0.52);
+    box-shadow: 0 0 16px rgba(168, 85, 247, 0.2);
+  }
+  .animate-box-glow-amber {
+    animation: none;
+    border-color: rgba(245, 158, 11, 0.55);
+    box-shadow: 0 0 16px rgba(245, 158, 11, 0.2);
+  }
+  .animate-box-glow-blue {
+    animation: none;
+    border-color: rgba(59, 130, 246, 0.5);
+    box-shadow: 0 0 16px rgba(59, 130, 246, 0.18);
+  }
+}
+
+/* Smooth GPU scrolling & compositor hints */
+@media (prefers-reduced-motion: reduce) {
+  .animate-box-glow-cyan,
+  .animate-box-glow-gold,
+  .animate-box-glow-hybrid,
+  .animate-box-glow-emerald,
+  .animate-box-glow-purple,
+  .animate-box-glow-amber,
+  .animate-box-glow-blue,
+  .animate-laser-sweep,
+  .animate-radar-wave,
+  .animate-core-breathing {
+    animation: none !important;
+  }
 }
 
 /* Safe area inset padding for modern mobile devices (iPhone home indicator, Android gesture bar) */

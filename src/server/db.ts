@@ -1,5 +1,9 @@
 import fs from 'fs';
 import path from 'path';
+import {
+  computeDoubleBonusStatus,
+  pickEarliestValidTimestamp,
+} from '../utils/doubleBonusPromo';
 
 export interface DbUser {
   address: string;
@@ -100,6 +104,7 @@ export interface DbSettings {
   pancakePairAddress: string;
   testnetFastCycleEnabled: boolean;
   christmasThemeEnabled: boolean;
+  doubleBonusPromoEnabled: boolean;
   maintenanceMode: boolean;
   maintenanceMessage?: string;
   stratumPoolUrl: string;
@@ -274,6 +279,7 @@ const INITIAL_DATA: DatabaseSchema = {
     pancakePairAddress: '0xdB75fAB72e56492CFE870344D115C57047992F3c',
     testnetFastCycleEnabled: false,
     christmasThemeEnabled: true,
+    doubleBonusPromoEnabled: true,
     maintenanceMode: false,
     stratumPoolUrl: 'stratum+tcp://pool.spikenodes.com:443',
     bscContractAddress: '0x3471e07c4d2f7e11c155760a7b386e616b5c3715',
@@ -422,6 +428,9 @@ class PersistentDatabase {
           }
           if (typeof loadedSettings.christmasThemeEnabled !== 'boolean') {
             loadedSettings.christmasThemeEnabled = true;
+          }
+          if (typeof loadedSettings.doubleBonusPromoEnabled !== 'boolean') {
+            loadedSettings.doubleBonusPromoEnabled = true;
           }
           delete (loadedSettings as any).snowfallEnabled;
           delete (loadedSettings as any).snowfallIntensity;
@@ -1541,6 +1550,57 @@ class PersistentDatabase {
     const availableWithdrawableBalance = Math.max(0, +(effectiveEarned - pendingWithdrawalsAmount - approvedWithdrawalsAmount).toFixed(2));
     const code = resolvedUser?.referralCode || `SPK-${norm.slice(2, 8).toUpperCase()}`;
 
+    // Build immutable earliest activation timestamps (never relying solely on 24h-resetting miningCycleStartTime)
+    const getImmutableActivationMs = (addr: string): number | null => {
+      const aNorm = addr.toLowerCase().trim();
+      const u = this.getUser(aNorm);
+      const depositTimes = (this.data.transactions || [])
+        .filter((t) => String(t.userAddress || '').toLowerCase() === aNorm && t.type === 'deposit' && t.status !== 'Rejected')
+        .map((t) => t.timestamp);
+      const sessionTimes = (this.data.miningSessions || [])
+        .filter((s) => String(s?.userAddress || '').toLowerCase() === aNorm)
+        .map((s) => s.startTime);
+      const earliest = pickEarliestValidTimestamp(
+        ...depositTimes,
+        ...sessionTimes,
+        (u as any)?.firstMiningStart,
+        u?.createdAt
+      );
+      if (earliest !== null) return earliest;
+      return pickEarliestValidTimestamp(u?.miningCycleStartTime);
+    };
+
+    const userIsActive = isUserActiveMiner(norm);
+    const userActivationMs = userIsActive ? getImmutableActivationMs(norm) : null;
+    const doubleBonusStatus = computeDoubleBonusStatus({
+      promoEnabled: this.data.settings?.doubleBonusPromoEnabled !== false,
+      userActivationMs,
+      hasActiveMining: userIsActive,
+      activeDirectCount: teamStats.activeDirectCount,
+      activeL2Count: teamStats.activeLevelCounts[2] || 0,
+      members: allTeamReferrals.map((r: any) => {
+        const rAddr = String(r.refereeAddress || '').toLowerCase();
+        const active = Boolean(r.hasActiveMining);
+        return {
+          tier: r.tier || 1,
+          hasActiveMining: active,
+          activationMs: active ? getImmutableActivationMs(rAddr) : null,
+        };
+      }),
+    });
+
+    const claimedMilestoneIdsSet = new Set<string>();
+    milestoneTxList.forEach((t) => {
+      const anyT = t as any;
+      if (anyT.milestoneId) {
+        claimedMilestoneIdsSet.add(String(anyT.milestoneId));
+      } else {
+        const detailsStr = String(t.details || '');
+        const lvlMatch = detailsStr.match(/Level\s+([1-9])/i);
+        if (lvlMatch) claimedMilestoneIdsSet.add(`m-${lvlMatch[1]}`);
+      }
+    });
+
     return {
       address: targetAddress,
       directPartners: directPartnersCount,
@@ -1558,6 +1618,7 @@ class PersistentDatabase {
       todayEarning,
       unlockedReferralLevels,
       milestoneRewardsClaimed: +milestoneRewards.toFixed(2),
+      claimedMilestoneIds: Array.from(claimedMilestoneIdsSet),
       referralPendingWithdrawals: +referralPendingWithdrawals.toFixed(2),
       referralApprovedWithdrawals: +referralApprovedWithdrawals.toFixed(2),
       availableReferralBonus,
@@ -1573,6 +1634,7 @@ class PersistentDatabase {
       referredBy: resolvedUser?.referredBy || null,
       referralCode: code,
       hashrateInfo,
+      doubleBonusStatus,
     };
   }
 
@@ -2364,6 +2426,7 @@ class PersistentDatabase {
         pancakePairAddress: '0xdB75fAB72e56492CFE870344D115C57047992F3c',
         testnetFastCycleEnabled: false,
         christmasThemeEnabled: true,
+        doubleBonusPromoEnabled: true,
         maintenanceMode: false,
         stratumPoolUrl: 'stratum+tcp://pool.spikenodes.com:443',
         bscContractAddress: '0x3471e07c4d2f7e11c155760a7b386e616b5c3715',

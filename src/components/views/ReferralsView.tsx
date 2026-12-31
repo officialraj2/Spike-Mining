@@ -4,6 +4,12 @@ import { TeamRewardMilestonesSection } from '../TeamRewardMilestonesSection';
 import { HashrateLevelInfo, TeamMilestoneTier } from '../../types';
 import { getReferralsFromFirestore } from '../../services/firestoreReferrals';
 import { submitWithdrawalRequest, getUserWithdrawals } from '../../services/firestoreWithdrawals';
+import {
+  DoubleBonusStatus,
+  computeDoubleBonusStatus,
+  resolveMilestoneRewardUsd,
+  formatPromoCountdown,
+} from '../../utils/doubleBonusPromo';
 
 export interface WithdrawalItem {
   id: string;
@@ -36,6 +42,8 @@ export interface ReferralStatsData {
   levelCounts?: Record<number, number>;
   activeLevelCounts?: Record<number, number>;
   milestoneRewardsClaimed?: number;
+  claimedMilestoneIds?: string[];
+  doubleBonusStatus?: DoubleBonusStatus;
   withdrawals?: WithdrawalItem[];
   pendingWithdrawalsAmount?: number;
   approvedWithdrawalsAmount?: number;
@@ -56,7 +64,7 @@ interface ReferralsViewProps {
   walletAddress: string;
   hashrateInfo?: HashrateLevelInfo | null;
   onCopyText: (text: string) => void;
-  onClaimReferralRewards: (amount: number, label?: string) => void;
+  onClaimReferralRewards: (amount: number, label?: string, milestoneId?: string, doubleBonusApplied?: boolean) => void;
   referralStats?: ReferralStatsData;
   onBindSponsor?: (codeOrAddr: string) => Promise<boolean>;
   onOpenVerificationModal?: (code?: string) => void;
@@ -148,6 +156,8 @@ export const ReferralsView: React.FC<ReferralsViewProps> = ({
             todayEarning: fsData.todayEarning || 0,
             unlockedReferralLevels: fsData.unlockedReferralLevels ?? Math.min(8, fsData.activeDirectPartners || 0),
             milestoneRewardsClaimed: fsData.milestoneRewardsClaimed || 0,
+            claimedMilestoneIds: fsData.claimedMilestoneIds || [],
+            doubleBonusStatus: fsData.doubleBonusStatus,
             levelCounts: fsData.levelCounts,
             activeLevelCounts: fsData.activeLevelCounts,
             referrals: fsData.referrals.map((r, i) => ({
@@ -181,6 +191,10 @@ export const ReferralsView: React.FC<ReferralsViewProps> = ({
           baseStats.activeTotalPartners = mergedActiveDirects + mergedActiveDownline;
           baseStats.unlockedReferralLevels = Math.min(8, mergedActiveDirects);
           baseStats.milestoneRewardsClaimed = Math.max(baseStats.milestoneRewardsClaimed || 0, fsData.milestoneRewardsClaimed || 0);
+          baseStats.claimedMilestoneIds = Array.from(new Set([...(baseStats.claimedMilestoneIds || []), ...(fsData.claimedMilestoneIds || [])]));
+          if (fsData.doubleBonusStatus) {
+            baseStats.doubleBonusStatus = fsData.doubleBonusStatus;
+          }
           baseStats.activeLevelCounts = baseStats.activeLevelCounts || fsData.activeLevelCounts;
           baseStats.levelCounts = {
             1: Math.max(baseStats.levelCounts?.[1] || 0, fsData.levelCounts?.[1] || directCount),
@@ -345,11 +359,15 @@ export const ReferralsView: React.FC<ReferralsViewProps> = ({
     }
   });
 
+  const currentStatsSnapshot = localStats || referralStats;
+  const serverClaimedIds = currentStatsSnapshot?.claimedMilestoneIds;
   React.useEffect(() => {
     try {
-      const activeDir = typeof effectiveStats?.activeDirectPartners === 'number' ? effectiveStats.activeDirectPartners : 0;
+      const sIds = Array.isArray(serverClaimedIds) ? serverClaimedIds : [];
+      const activeDir = typeof currentStatsSnapshot?.activeDirectPartners === 'number' ? currentStatsSnapshot.activeDirectPartners : 0;
+      const activeL2 = currentStatsSnapshot?.activeLevelCounts?.[2] ?? 0;
       let parsed: string[] = [];
-      if (hasActiveMining && activeDir >= 10) {
+      if (hasActiveMining && (activeDir >= 10 || activeL2 >= 100 || sIds.length > 0)) {
         const saved = localStorage.getItem(`spike_claimed_milestones_${walletAddress || 'default'}`);
         parsed = saved ? JSON.parse(saved) : [];
       } else {
@@ -357,9 +375,9 @@ export const ReferralsView: React.FC<ReferralsViewProps> = ({
           localStorage.removeItem(`spike_claimed_milestones_${walletAddress || 'default'}`);
         } catch {}
       }
-      setClaimedMilestones(parsed);
+      setClaimedMilestones(Array.from(new Set([...parsed, ...sIds])));
     } catch {
-      setClaimedMilestones([]);
+      setClaimedMilestones(Array.isArray(serverClaimedIds) ? serverClaimedIds : []);
     }
     try {
       if (walletAddress) {
@@ -431,6 +449,21 @@ export const ReferralsView: React.FC<ReferralsViewProps> = ({
   const availableToWithdraw = Math.max(0, +(totalEarnedUsdt - totalWithdrawnAndPending).toFixed(2));
 
   const [claimSuccess, setClaimSuccess] = useState<string | null>(null);
+  const [promoNowMs, setPromoNowMs] = useState<number>(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setPromoNowMs(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const liveDoubleBonusStatus: DoubleBonusStatus =
+    effectiveStats?.doubleBonusStatus ||
+    computeDoubleBonusStatus({
+      promoEnabled: true,
+      nowMs: promoNowMs,
+      hasActiveMining,
+      activeDirectCount: effectiveStats?.activeDirectPartners ?? 0,
+      activeL2Count: effectiveStats?.activeLevelCounts?.[2] ?? 0,
+    });
 
   const isMilestoneLevelReached = (m: TeamMilestoneTier) => {
     if (!hasActiveMining) return false;
@@ -472,28 +505,48 @@ export const ReferralsView: React.FC<ReferralsViewProps> = ({
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const handleClaimMilestone = (amountUsd: number, milestoneLabel: string) => {
+  const handleClaimMilestone = (
+    amountUsd: number,
+    milestoneLabel: string,
+    explicitMilestoneId?: string,
+    explicitDoubleApplied?: boolean
+  ) => {
     if (!hasActiveMining) return;
-    const milestoneId = nextClaimable?.id || TEAM_MILESTONE_TIERS.find(m => m.label === milestoneLabel)?.id || '';
-    const targetMilestone = TEAM_MILESTONE_TIERS.find(m => m.id === milestoneId);
+    const milestoneId =
+      explicitMilestoneId ||
+      nextClaimable?.id ||
+      TEAM_MILESTONE_TIERS.find((m) => m.label === milestoneLabel)?.id ||
+      '';
+    const targetMilestone = TEAM_MILESTONE_TIERS.find((m) => m.id === milestoneId);
     if (!targetMilestone || !isMilestoneLevelReached(targetMilestone)) return;
+    if (claimedMilestones.includes(milestoneId)) return;
 
-    onClaimReferralRewards(amountUsd, milestoneLabel);
+    const resolved = resolveMilestoneRewardUsd(milestoneId, targetMilestone.rewardUsd, liveDoubleBonusStatus);
+    const finalAmount = explicitDoubleApplied ? amountUsd : Math.max(amountUsd, resolved.rewardUsd);
+    const isDouble = Boolean(explicitDoubleApplied || resolved.isDoubleApplied);
+
+    onClaimReferralRewards(finalAmount, milestoneLabel, milestoneId, isDouble);
     setClaimSuccess(milestoneLabel);
-    const updatedMilestones = claimedMilestones.includes(milestoneId) ? claimedMilestones : [...claimedMilestones, milestoneId];
+    const updatedMilestones = [...claimedMilestones, milestoneId];
     setClaimedMilestones(updatedMilestones);
     try { localStorage.setItem(storageKey, JSON.stringify(updatedMilestones)); } catch {}
 
-    const newMilestoneSum = TEAM_MILESTONE_TIERS
+    const newBaseSum = TEAM_MILESTONE_TIERS
       .filter((m) => updatedMilestones.includes(m.id))
       .reduce((sum, m) => sum + m.rewardUsd, 0);
 
     setLocalStats((prev) => {
       if (!prev) return null;
+      const updatedMilestoneClaimed = +Math.max(
+        Number(prev.milestoneRewardsClaimed || 0) + finalAmount,
+        newBaseSum
+      ).toFixed(2);
+      const prevIds = Array.isArray(prev.claimedMilestoneIds) ? prev.claimedMilestoneIds : [];
       return {
         ...prev,
-        totalCommissions: +(newMilestoneSum + Number(prev.referralBonusTotal || 0)).toFixed(2),
-        milestoneRewardsClaimed: newMilestoneSum,
+        totalCommissions: +(updatedMilestoneClaimed + Number(prev.referralBonusTotal || 0)).toFixed(2),
+        milestoneRewardsClaimed: updatedMilestoneClaimed,
+        claimedMilestoneIds: Array.from(new Set([...prevIds, milestoneId])),
       };
     });
 
@@ -576,21 +629,25 @@ export const ReferralsView: React.FC<ReferralsViewProps> = ({
           </p>
         </div>
 
-        {nextClaimable && (
-          <button
-            onClick={() => {
-              handleClaimMilestone(nextClaimable.rewardUsd, nextClaimable.label);
-            }}
-            className="bg-gradient-to-r from-[#D4AF37] via-[#ffe088] to-[#00F0FF] text-[#0A0F1D] font-headline font-black text-xs px-5 py-3 rounded-xl transition-all flex items-center gap-2 self-start md:self-auto shadow-[0_0_22px_rgba(212,175,55,0.45)] hover:scale-105 active:scale-95 tracking-wide shrink-0 animate-pulse"
-          >
-            <span className="material-symbols-outlined text-[18px]">payments</span>
-            <span>
-              {claimSuccess
-                ? 'Claimed Successfully!'
-                : `Claim ${nextClaimable.label} Reward (+${nextClaimable.rewardFormatted} USDT)`}
-            </span>
-          </button>
-        )}
+        {nextClaimable && (() => {
+          const nextPromo = resolveMilestoneRewardUsd(nextClaimable.id, nextClaimable.rewardUsd, liveDoubleBonusStatus);
+          const nextRewardText = nextPromo.isDoubleApplied ? `$${nextPromo.rewardUsd}` : nextClaimable.rewardFormatted;
+          return (
+            <button
+              onClick={() => {
+                handleClaimMilestone(nextPromo.rewardUsd, nextClaimable.label, nextClaimable.id, nextPromo.isDoubleApplied);
+              }}
+              className="bg-gradient-to-r from-[#D4AF37] via-[#ffe088] to-[#00F0FF] text-[#0A0F1D] font-headline font-black text-xs px-5 py-3 rounded-xl transition-all flex items-center gap-2 self-start md:self-auto shadow-[0_0_22px_rgba(212,175,55,0.45)] hover:scale-105 active:scale-95 tracking-wide shrink-0 animate-pulse cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-[18px]">payments</span>
+              <span>
+                {claimSuccess
+                  ? 'Claimed Successfully!'
+                  : `Claim ${nextClaimable.label}${nextPromo.isDoubleApplied ? ' 2X' : ''} (+${nextRewardText} USDT)`}
+              </span>
+            </button>
+          );
+        })()}
       </div>
 
         {/* Referral Link & Code Box (Enhanced with Outer Glow and Shadow Animation) */}
@@ -1090,6 +1147,167 @@ export const ReferralsView: React.FC<ReferralsViewProps> = ({
         </div>
       </div>
 
+      {/* New Year Double Bonus Offer Tracker (1 Jan – 30 Jan 2027 IST) */}
+      {liveDoubleBonusStatus.isPromoEnabled && (
+        <div className="space-y-4">
+          {/* Standalone Highlighted Box: 2X Milestone Rewards */}
+          <div className="relative overflow-hidden rounded-2xl border-2 border-[#D4AF37]/75 bg-gradient-to-br from-[#162b44] via-[#0b1c30] to-[#06121f] p-5 md:p-6 shadow-[0_0_32px_rgba(212,175,55,0.22),inset_0_1px_0_rgba(255,243,196,0.28)]">
+            {/* Zero-blur luxury radial highlights (Android-smooth) */}
+            <div
+              className="pointer-events-none absolute inset-0"
+              style={{
+                background:
+                  'radial-gradient(ellipse 65% 80% at 15% 20%, rgba(212,175,55,0.24), transparent 62%), radial-gradient(ellipse 55% 75% at 90% 80%, rgba(0,240,255,0.14), transparent 60%)',
+              }}
+            />
+            {/* Metallic top & bottom hairline accents */}
+            <div className="pointer-events-none absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-transparent via-[#f6dc88] to-transparent" />
+            <div className="pointer-events-none absolute bottom-0 inset-x-0 h-[2px] bg-gradient-to-r from-transparent via-[#D4AF37]/70 to-transparent" />
+            {/* Corner medallion brackets */}
+            <div className="pointer-events-none absolute top-2 left-2 w-3.5 h-3.5 border-t-2 border-l-2 border-[#f3d479]/85 rounded-tl-sm" />
+            <div className="pointer-events-none absolute top-2 right-2 w-3.5 h-3.5 border-t-2 border-r-2 border-[#00F0FF]/65 rounded-tr-sm" />
+            <div className="pointer-events-none absolute bottom-2 left-2 w-3.5 h-3.5 border-b-2 border-l-2 border-[#00F0FF]/65 rounded-bl-sm" />
+            <div className="pointer-events-none absolute bottom-2 right-2 w-3.5 h-3.5 border-b-2 border-r-2 border-[#f3d479]/85 rounded-br-sm" />
+
+            <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="flex items-start gap-3.5">
+                <div className="shrink-0 w-11 h-11 md:w-12 md:h-12 rounded-xl bg-gradient-to-br from-[#D4AF37]/30 via-[#D4AF37]/15 to-[#061524] border border-[#f3d479]/60 flex items-center justify-center shadow-[0_0_16px_rgba(212,175,55,0.28)]">
+                  <span className="material-symbols-outlined text-[24px] md:text-[26px] text-[#f6dc88]">workspace_premium</span>
+                </div>
+                <div className="space-y-1">
+                  <div className="text-[10px] md:text-[11px] font-headline font-semibold uppercase tracking-[0.26em] text-[#f6dc88]">
+                    New Year Double Bonus Offer &nbsp;·&nbsp; 1 Jan – 30 Jan IST
+                  </div>
+                  <h3 className="text-2xl sm:text-[28px] md:text-[32px] font-luxury font-extrabold tracking-[0.04em] leading-tight bg-gradient-to-r from-[#fff8de] via-[#e6c151] to-[#f7da7c] bg-clip-text text-transparent">
+                    2X Milestone Rewards
+                  </h3>
+                  <div className="text-[11px] md:text-xs font-body font-medium tracking-[0.08em] uppercase text-[#a8d0ef]">
+                    Limited Time Exclusive Edition &nbsp;·&nbsp; New Jan-1+ Joinings
+                  </div>
+                </div>
+              </div>
+
+              <div className="shrink-0 rounded-xl bg-[#040e1a]/90 border border-[#00F0FF]/45 px-4 py-2.5 md:text-right shadow-[0_0_18px_rgba(0,240,255,0.14)]">
+                <div className="text-[10px] font-headline font-semibold uppercase tracking-[0.22em] text-slate-300">
+                  {promoNowMs < liveDoubleBonusStatus.promoStartMs
+                    ? 'Offer Starts In'
+                    : promoNowMs <= liveDoubleBonusStatus.promoEndMs
+                    ? 'Offer Ends In'
+                    : 'Offer Status'}
+                </div>
+                <div className="text-lg md:text-xl font-headline font-bold tracking-[0.06em] text-[#00F0FF] tabular-nums mt-0.5">
+                  {promoNowMs < liveDoubleBonusStatus.promoStartMs
+                    ? formatPromoCountdown(liveDoubleBonusStatus.promoStartMs - promoNowMs)
+                    : promoNowMs <= liveDoubleBonusStatus.promoEndMs
+                    ? formatPromoCountdown(liveDoubleBonusStatus.promoEndMs - promoNowMs)
+                    : 'Ended'}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* Level 1 Double Bonus Card */}
+            {(() => {
+              const l1 = liveDoubleBonusStatus.l1;
+              const l1Rem = l1.windowEndMs !== null ? Math.max(0, l1.windowEndMs - promoNowMs) : 0;
+              const l1Pct = Math.min(100, Math.round((l1.activeInWindow / l1.targetCount) * 100));
+              const isNew = l1.state === 'eligible' || l1.state === 'qualified';
+              return (
+                <div className="rounded-xl bg-[#061524] border border-[#00F0FF]/35 p-4 md:p-5 space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="text-[11px] font-headline font-semibold uppercase tracking-[0.18em] text-[#6cefff]">
+                        Level 1 &nbsp;·&nbsp; New Jan-1+ Joinings Only
+                      </div>
+                      <div className="flex items-baseline gap-2.5 mt-1.5">
+                        <span className="text-sm font-headline font-medium text-slate-500 line-through tabular-nums">$20</span>
+                        <span className="text-3xl font-luxury font-bold tracking-[0.03em] bg-gradient-to-b from-[#fff3c4] via-[#e2be53] to-[#c99b26] bg-clip-text text-transparent tabular-nums leading-none">$40</span>
+                        <span className="text-[11px] font-headline font-semibold uppercase tracking-[0.18em] text-[#9fb3c8]">USDT</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <p className="text-[12.5px] leading-relaxed text-slate-300/95 font-body font-normal">
+                    {l1.state === 'not_eligible_existing'
+                      ? 'Your wallet joined before 1 Jan 2027. Double Bonus is strictly for new Jan-1+ joinings; standard $20 L1 milestone applies.'
+                      : 'Complete 10 active direct partners within 72 hours of your activation date to unlock $40 instead of $20.'}
+                  </p>
+
+                  {isNew && (
+                    <div className="space-y-1.5 pt-0.5">
+                      <div className="flex items-center justify-between text-[11px] font-headline font-medium tracking-[0.04em] tabular-nums">
+                        <span className="text-slate-300">
+                          {l1.activeInWindow} / {l1.targetCount} active directs in 72h
+                        </span>
+                        <span className="text-[#00F0FF] font-semibold">
+                          {l1.state === 'qualified' ? 'Qualified' : formatPromoCountdown(l1Rem)}
+                        </span>
+                      </div>
+                      <div className="w-full h-2 bg-[#030b14] rounded-full overflow-hidden border border-[#1c2b3b]">
+                        <div
+                          className="h-full rounded-full bg-gradient-to-r from-[#00F0FF] to-[#D4AF37] transition-all duration-500"
+                          style={{ width: `${l1Pct}%` }}
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+
+            {/* Level 2 Double Bonus Card */}
+            {(() => {
+              const l2 = liveDoubleBonusStatus.l2;
+              const l2Rem = l2.windowEndMs !== null ? Math.max(0, l2.windowEndMs - promoNowMs) : 0;
+              const l2Pct = Math.min(100, Math.round((l2.activeInWindow / l2.targetCount) * 100));
+              const isNewL2 = l2.state === 'eligible' || l2.state === 'qualified';
+              return (
+                <div className="rounded-xl bg-[#061524] border border-[#D4AF37]/40 p-4 md:p-5 space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="text-[11px] font-headline font-semibold uppercase tracking-[0.18em] text-[#f0cf6e]">
+                        Level 2 &nbsp;·&nbsp; New Jan-1+ Joinings Only
+                      </div>
+                      <div className="flex items-baseline gap-2.5 mt-1.5">
+                        <span className="text-sm font-headline font-medium text-slate-500 line-through tabular-nums">$200</span>
+                        <span className="text-3xl font-luxury font-bold tracking-[0.03em] bg-gradient-to-b from-[#fff3c4] via-[#e2be53] to-[#c99b26] bg-clip-text text-transparent tabular-nums leading-none">$400</span>
+                        <span className="text-[11px] font-headline font-semibold uppercase tracking-[0.18em] text-[#9fb3c8]">USDT</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <p className="text-[12.5px] leading-relaxed text-slate-300/95 font-body font-normal">
+                    {l2.state === 'not_eligible_existing'
+                      ? 'Your wallet joined before 1 Jan 2027. Double Bonus is strictly for new Jan-1+ joinings; standard $200 L2 milestone applies.'
+                      : 'Build 100 active team partners at Level 2 by 30 Jan 2027 IST to unlock $400 instead of $200.'}
+                  </p>
+
+                  {isNewL2 && (
+                    <div className="space-y-1.5 pt-0.5">
+                      <div className="flex items-center justify-between text-[11px] font-headline font-medium tracking-[0.04em] tabular-nums">
+                        <span className="text-slate-300">
+                          {l2.activeInWindow} / {l2.targetCount} active L2 partners
+                        </span>
+                        <span className="text-[#f0cf6e] font-semibold">
+                          {l2.state === 'qualified' ? 'Qualified' : formatPromoCountdown(l2Rem)}
+                        </span>
+                      </div>
+                      <div className="w-full h-2 bg-[#030b14] rounded-full overflow-hidden border border-[#1c2b3b]">
+                        <div
+                          className="h-full rounded-full bg-gradient-to-r from-[#D4AF37] to-[#00F0FF] transition-all duration-500"
+                          style={{ width: `${l2Pct}%` }}
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+          </div>
+        </div>
+      )}
+
       {/* Official Team-Based Reward Program Milestones */}
       <TeamRewardMilestonesSection
         directPartners={directPartners}
@@ -1102,6 +1320,8 @@ export const ReferralsView: React.FC<ReferralsViewProps> = ({
         walletAddress={walletAddress}
         hasActiveMining={hasActiveMining}
         onOpenDepositModal={onOpenDepositModal}
+        doubleBonusStatus={liveDoubleBonusStatus}
+        serverClaimedMilestoneIds={effectiveStats?.claimedMilestoneIds}
       />
 
       {/* Recent Referral Activity Table */}

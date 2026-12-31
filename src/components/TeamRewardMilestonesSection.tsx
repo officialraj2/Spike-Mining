@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { TEAM_MILESTONE_TIERS, SPIKE_LOGO_URL } from '../data/mockData';
 import { TeamMilestoneTier } from '../types';
+import { DoubleBonusStatus, resolveMilestoneRewardUsd } from '../utils/doubleBonusPromo';
 
 interface TeamRewardMilestonesSectionProps {
   directPartners?: number;
@@ -9,10 +10,12 @@ interface TeamRewardMilestonesSectionProps {
   activeDirectPartners?: number;
   activeDownlinePartners?: number;
   activeLevelCounts?: Record<number, number>;
-  onClaimReward?: (amountUsd: number, milestoneName: string) => void;
+  onClaimReward?: (amountUsd: number, milestoneName: string, milestoneId?: string, doubleBonusApplied?: boolean) => void;
   walletAddress?: string;
   hasActiveMining?: boolean;
   onOpenDepositModal?: () => void;
+  doubleBonusStatus?: DoubleBonusStatus | null;
+  serverClaimedMilestoneIds?: string[];
 }
 
 export const TeamRewardMilestonesSection: React.FC<TeamRewardMilestonesSectionProps> = ({
@@ -26,6 +29,8 @@ export const TeamRewardMilestonesSection: React.FC<TeamRewardMilestonesSectionPr
   walletAddress,
   hasActiveMining = false,
   onOpenDepositModal,
+  doubleBonusStatus,
+  serverClaimedMilestoneIds,
 }) => {
   // Use active miners for milestone unlocking (must have active mining ring)
   const effectiveActiveLevelCounts = activeLevelCounts || { 1: activeDirectPartners || 0, 2: activeDownlinePartners || 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0 };
@@ -58,24 +63,27 @@ export const TeamRewardMilestonesSection: React.FC<TeamRewardMilestonesSectionPr
     }
   });
 
-  // Keep claimedIds synced if wallet changes or if reset occurs
+  // Keep claimedIds synced with both server/Firestore and local cache
+  const effectiveActiveL2 = effectiveActiveLevelCounts?.[2] ?? 0;
   React.useEffect(() => {
     try {
+      const serverIds = Array.isArray(serverClaimedMilestoneIds) ? serverClaimedMilestoneIds : [];
       const saved = localStorage.getItem(`spike_claimed_milestones_${walletAddress || 'default'}`);
       let parsed: string[] = saved ? JSON.parse(saved) : [];
-      // If team partners were reset (e.g. 0 active directs), reset claimed milestones so test starts fresh from scratch
-      if (effectiveActiveDirects < 10) {
+      // Only wipe local cache if no server claims exist and team metrics are below Level 1 & Level 2 thresholds
+      if (serverIds.length === 0 && effectiveActiveDirects < 10 && effectiveActiveL2 < 100) {
         parsed = [];
         try {
           localStorage.removeItem(`spike_claimed_milestones_${walletAddress || 'default'}`);
           localStorage.removeItem(`spike_referral_stats_${(walletAddress || '').toLowerCase()}`);
         } catch {}
       }
-      setClaimedIds(parsed);
+      const merged = Array.from(new Set([...parsed, ...serverIds]));
+      setClaimedIds(merged);
     } catch {
-      setClaimedIds([]);
+      setClaimedIds(Array.isArray(serverClaimedMilestoneIds) ? serverClaimedMilestoneIds : []);
     }
-  }, [walletAddress, effectiveActiveDirects]);
+  }, [walletAddress, effectiveActiveDirects, effectiveActiveL2, serverClaimedMilestoneIds]);
 
   const [justClaimedId, setJustClaimedId] = useState<string | null>(null);
 
@@ -93,13 +101,18 @@ export const TeamRewardMilestonesSection: React.FC<TeamRewardMilestonesSectionPr
     if (!hasActiveMining) return;
     if (!isTierReached(milestone)) return;
     if (claimedIds.includes(milestone.id)) return;
+    const { rewardUsd, isDoubleApplied } = resolveMilestoneRewardUsd(
+      milestone.id,
+      milestone.rewardUsd,
+      doubleBonusStatus
+    );
     const updated = [...claimedIds, milestone.id];
     setClaimedIds(updated);
     try {
       localStorage.setItem(storageKey, JSON.stringify(updated));
     } catch {}
     setJustClaimedId(milestone.id);
-    onClaimReward?.(milestone.rewardUsd, milestone.label);
+    onClaimReward?.(rewardUsd, milestone.label, milestone.id, isDoubleApplied);
     setTimeout(() => {
       setJustClaimedId(null);
     }, 3000);
@@ -306,6 +319,8 @@ export const TeamRewardMilestonesSection: React.FC<TeamRewardMilestonesSectionPr
                   const coreIcons = ['bolt', 'groups', 'hub', 'verified', 'workspace_premium'];
                   const tierIcon = coreIcons[(tier.level - 1) % coreIcons.length] || 'bolt';
                   const theme = levelColorThemes[tier.level] || levelColorThemes[1];
+                  const promoInfo = resolveMilestoneRewardUsd(tier.id, tier.rewardUsd, doubleBonusStatus);
+                  const displayRewardFormatted = promoInfo.isDoubleApplied ? `$${promoInfo.rewardUsd}` : tier.rewardFormatted;
 
                   return (
                     <div
@@ -338,7 +353,7 @@ export const TeamRewardMilestonesSection: React.FC<TeamRewardMilestonesSectionPr
                         ) : isReached ? (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-headline font-bold uppercase tracking-wide bg-[#00F0FF]/20 text-[#00F0FF] border border-[#00F0FF]/45">
                             <span className="w-1.5 h-1.5 rounded-full bg-[#00F0FF] animate-pulse" />
-                            Ready
+                            {promoInfo.isDoubleApplied ? '2X Ready' : 'Ready'}
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-body font-semibold text-slate-400 bg-[#050f1b] border border-[#1c2b3b]">
@@ -350,17 +365,27 @@ export const TeamRewardMilestonesSection: React.FC<TeamRewardMilestonesSectionPr
 
                       {/* Center Reward Showcase */}
                       <div className={`rounded-xl bg-[#040f1c]/90 border px-3 py-2.5 mb-3 text-center relative overflow-hidden transition-all duration-300 ${theme.rewardBoxGlow}`}>
-                        <div className="text-[10px] font-headline uppercase tracking-widest text-slate-400 mb-0.5">
-                          Milestone Reward
+                        <div className={`text-[10px] uppercase mb-0.5 ${promoInfo.isDoubleApplied ? 'font-luxury font-bold tracking-[0.18em] text-[#f3d479]' : 'font-headline tracking-widest text-slate-400'}`}>
+                          {promoInfo.isDoubleApplied ? '2X Double Bonus' : 'Milestone Reward'}
                         </div>
-                        <div className="flex items-baseline justify-center gap-1">
-                          <span className="text-xl sm:text-2xl font-black font-headline tabular-nums text-[#D4AF37]">
-                            {tier.rewardFormatted}
+                        <div className="flex items-baseline justify-center gap-1.5">
+                          {promoInfo.isDoubleApplied && (
+                            <span className="text-xs font-headline text-slate-500 line-through tabular-nums">
+                              {tier.rewardFormatted}
+                            </span>
+                          )}
+                          <span className={promoInfo.isDoubleApplied ? 'text-2xl sm:text-[26px] font-luxury font-bold tabular-nums bg-gradient-to-b from-[#fff3c4] via-[#e2be53] to-[#c99b26] bg-clip-text text-transparent' : 'text-xl sm:text-2xl font-black font-headline tabular-nums text-[#D4AF37]'}>
+                            {displayRewardFormatted}
                           </span>
-                          <span className="text-[11px] font-headline font-bold text-[#00F0FF]/85">
+                          <span className="text-[11px] font-headline font-bold tracking-[0.12em] text-[#00F0FF]/85">
                             USDT
                           </span>
                         </div>
+                        {!promoInfo.isDoubleApplied && promoInfo.isDoublePreview && (tier.level === 1 || tier.level === 2) && (
+                          <div className="mt-1 text-[10px] font-headline font-semibold tracking-[0.06em] text-[#6cefff]">
+                            {tier.level === 1 ? '2X Offer: $40 (72h New Jan)' : '2X Offer: $400 (New Jan, by 30 Jan)'}
+                          </div>
+                        )}
                         <div className="text-[11px] font-body text-slate-300 mt-1">
                           {tier.level === 1
                             ? '10 Direct Active Partners'
@@ -402,7 +427,7 @@ export const TeamRewardMilestonesSection: React.FC<TeamRewardMilestonesSectionPr
                             className="w-full py-2 rounded-xl font-headline font-extrabold text-xs bg-gradient-to-r from-[#00F0FF] to-[#D4AF37] text-[#051424] shadow-[0_0_16px_rgba(0,240,255,0.3)] hover:brightness-110 active:scale-[0.98] transition-all cursor-pointer flex items-center justify-center gap-1.5"
                           >
                             <span className="material-symbols-outlined text-[16px]">payments</span>
-                            <span>{isJustClaimed ? 'Claimed!' : `Claim ${tier.rewardFormatted}`}</span>
+                            <span>{isJustClaimed ? 'Claimed!' : `Claim ${displayRewardFormatted}`}</span>
                           </button>
                         ) : (
                           <div className="w-full py-1.5 px-2.5 rounded-xl bg-[#040c16] border border-[#1c2b3b] text-slate-400 font-body text-[11px] flex items-center justify-center gap-1.5 tabular-nums">

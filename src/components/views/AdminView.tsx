@@ -99,6 +99,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
   const [newMasterInput, setNewMasterInput] = useState('');
   const [isSavingMasterSettings, setIsSavingMasterSettings] = useState(false);
   const [isTogglingChristmasTheme, setIsTogglingChristmasTheme] = useState(false);
+  const [isTogglingDoubleBonus, setIsTogglingDoubleBonus] = useState(false);
   const [masterUserSearch, setMasterUserSearch] = useState('');
 
   // Cryptographic Master Wallet signature authentication state
@@ -578,6 +579,10 @@ export const AdminView: React.FC<AdminViewProps> = ({
             setSettings((prev) => (prev ? { ...prev, christmasThemeEnabled: data.christmasThemeEnabled } : (data as AdminSettings)));
             setSettingsForm((prev) => ({ ...prev, christmasThemeEnabled: data.christmasThemeEnabled }));
           }
+          if (typeof data?.doubleBonusPromoEnabled === 'boolean') {
+            setSettings((prev) => (prev ? { ...prev, doubleBonusPromoEnabled: data.doubleBonusPromoEnabled } : (data as AdminSettings)));
+            setSettingsForm((prev) => ({ ...prev, doubleBonusPromoEnabled: data.doubleBonusPromoEnabled }));
+          }
           if (data?.treasuryWalletAddress) {
             setTreasuryAddressInput((prev) => prev || data.treasuryWalletAddress);
           }
@@ -893,6 +898,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
             ...savedSettings,
             maintenanceMode: Boolean(savedSettings.maintenanceMode),
             christmasThemeEnabled: savedSettings.christmasThemeEnabled ?? true,
+            doubleBonusPromoEnabled: savedSettings.doubleBonusPromoEnabled ?? true,
             updatedAt: new Date().toISOString(),
           },
           { merge: true }
@@ -964,6 +970,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
             ...updated,
             maintenanceMode: Boolean(updated.maintenanceMode),
             christmasThemeEnabled: updated.christmasThemeEnabled ?? true,
+            doubleBonusPromoEnabled: updated.doubleBonusPromoEnabled ?? true,
             updatedAt: new Date().toISOString(),
           },
           { merge: true }
@@ -998,6 +1005,80 @@ export const AdminView: React.FC<AdminViewProps> = ({
       onNotify?.('Error', 'Failed to broadcast master configuration', 'error');
     } finally {
       setIsSavingMasterSettings(false);
+    }
+  };
+
+  // Instant 1-Click Global Double Bonus Offer Switch (1 Jan – 30 Jan 2027 IST)
+  const isDoubleBonusLive = (settingsForm.doubleBonusPromoEnabled ?? settings?.doubleBonusPromoEnabled ?? true) !== false;
+
+  const handleToggleDoubleBonus = async (explicitNext?: boolean) => {
+    if (isTogglingDoubleBonus) return;
+    const nextEnabled = typeof explicitNext === 'boolean' ? explicitNext : !isDoubleBonusLive;
+    setIsTogglingDoubleBonus(true);
+    try {
+      const mergedLocal = {
+        ...(settings || {}),
+        ...settingsForm,
+        doubleBonusPromoEnabled: nextEnabled,
+        updatedAt: new Date().toISOString(),
+      } as AdminSettings;
+      setSettings(mergedLocal);
+      setSettingsForm(mergedLocal);
+
+      let apiOk = false;
+      let syncedSettings: AdminSettings = mergedLocal;
+      try {
+        const res = await fetch('/api/admin/settings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...getAdminAuthHeaders() },
+          body: JSON.stringify({
+            doubleBonusPromoEnabled: nextEnabled,
+            adminUser: currentWallet || 'Master Admin',
+          }),
+        });
+        if (res.ok) {
+          apiOk = true;
+          const data = await safeJsonParse(res);
+          if (data?.settings) {
+            syncedSettings = { ...data.settings, doubleBonusPromoEnabled: nextEnabled };
+          }
+        }
+      } catch {}
+
+      let fsOk = false;
+      try {
+        await setDoc(
+          doc(firestoreDb, 'settings', 'global'),
+          {
+            doubleBonusPromoEnabled: nextEnabled,
+            updatedAt: new Date().toISOString(),
+          },
+          { merge: true }
+        );
+        fsOk = true;
+      } catch {}
+
+      if (apiOk || fsOk) {
+        setSettings(syncedSettings);
+        setSettingsForm(syncedSettings);
+        try {
+          localStorage.setItem('spike_global_settings', JSON.stringify(syncedSettings));
+          window.dispatchEvent(new CustomEvent('spike_settings_updated', { detail: syncedSettings }));
+        } catch {}
+        onNotify?.(
+          nextEnabled ? 'Double Bonus Offer ON' : 'Double Bonus Offer Paused',
+          nextEnabled
+            ? '1 Jan – 30 Jan IST 2X Double Bonus Offer is LIVE for new Jan-1+ joinings (L1 $40 in 72h · L2 $400 by 30 Jan).'
+            : 'Double Bonus Offer paused globally. Standard $20 / $200 milestones apply.',
+          nextEnabled ? 'success' : 'info'
+        );
+      } else {
+        onNotify?.('Offer Sync Failed', 'Could not update Double Bonus Offer setting. Please try again.', 'error');
+      }
+    } catch {
+      onNotify?.('Offer Sync Failed', 'Could not update Double Bonus Offer setting.', 'error');
+    } finally {
+      setIsTogglingDoubleBonus(false);
     }
   };
 
@@ -2008,6 +2089,33 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     }`}
                   >
                     {isTogglingChristmasTheme ? 'Saving...' : isChristmasThemeLive ? 'ON (Turn Off)' : 'OFF (Turn On)'}
+                  </button>
+                </div>
+
+                {/* New Year Double Bonus Offer (1 Jan – 30 Jan 2027 IST) Switch */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-[#122130] border border-[#D4AF37]/45">
+                  <div>
+                    <div className="font-bold text-[#D4AF37] flex items-center gap-1.5">
+                      <span className="material-symbols-outlined text-[16px]">workspace_premium</span>
+                      <span>Double Bonus Offer (1 Jan – 30 Jan 2027 IST)</span>
+                    </div>
+                    <div className="text-[10px] text-[#94a3b8] mt-0.5">
+                      {isDoubleBonusLive
+                        ? 'ACTIVE: New Jan-1+ joinings only — L1 ($20 → $40 in 72h) & L2 ($200 → $400 by 30 Jan IST). Active partners only.'
+                        : 'PAUSED: Standard milestone payouts ($20 L1 / $200 L2) apply globally.'}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleDoubleBonus()}
+                    disabled={isTogglingDoubleBonus}
+                    className={`shrink-0 px-3.5 py-1.5 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer disabled:opacity-60 border ${
+                      isDoubleBonusLive
+                        ? 'bg-[#D4AF37] text-[#051424] border-[#ffe088] hover:bg-[#ffe088]'
+                        : 'bg-[#1c2b3b] text-slate-300 border-slate-600 hover:text-white'
+                    }`}
+                  >
+                    {isTogglingDoubleBonus ? 'Saving...' : isDoubleBonusLive ? 'ON (Pause)' : 'OFF (Enable)'}
                   </button>
                 </div>
 

@@ -137,9 +137,14 @@ export const ChristmasDashboardBackground: React.FC<ChristmasDashboardBackground
       canvas.style.height = `${height}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
+      const isMobileOrLowPower =
+        window.innerWidth <= 768 ||
+        (typeof navigator !== 'undefined' && typeof navigator.hardwareConcurrency === 'number' && navigator.hardwareConcurrency <= 4);
       const targetCount = contained
-        ? 55
-        : Math.min(125, Math.max(72, Math.floor((width * height) / 12500)));
+        ? (isMobileOrLowPower ? 18 : 42)
+        : isMobileOrLowPower
+        ? Math.min(34, Math.max(20, Math.floor((width * height) / 26000)))
+        : Math.min(90, Math.max(55, Math.floor((width * height) / 14500)));
 
       if (flakes.length === 0) {
         flakes = Array.from({ length: targetCount }, () => createFlake(true));
@@ -203,9 +208,22 @@ export const ChristmasDashboardBackground: React.FC<ChristmasDashboardBackground
 
     resize();
 
+    let lastRenderAt = 0;
     const tick = (now: number) => {
+      if (document.hidden) {
+        lastTime = now;
+        rafId = window.requestAnimationFrame(tick);
+        return;
+      }
+      const isMobile = window.innerWidth <= 768;
+      // Throttle mobile/Android snowfall to ~30fps to prevent overheating & UI stutter
+      if (isMobile && now - lastRenderAt < 33) {
+        rafId = window.requestAnimationFrame(tick);
+        return;
+      }
+      lastRenderAt = now;
       // Clamp dt so tab-switching never causes snowflakes to jump
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+      const dt = Math.min(0.06, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
       drawFrame(now, dt);
       rafId = window.requestAnimationFrame(tick);

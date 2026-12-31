@@ -2117,7 +2117,74 @@ app.post('/api/nodes/:id/action', (req: Request, res: Response) => {
 });
 
 app.post('/api/transactions/record', (req: Request, res: Response) => {
-  const { userAddress, type, amount, currency = 'USDT', details, txHash } = req.body;
+  const { userAddress, type, amount, currency = 'USDT', details, txHash, milestoneId, doubleBonusApplied } = req.body;
+
+  if (type === 'milestone_reward' && userAddress && milestoneId) {
+    const normAddr = String(userAddress).toLowerCase().trim();
+    const mId = String(milestoneId).toLowerCase().trim();
+    const stats = db.getReferralStats(userAddress) as any;
+    const claimedIds: string[] = Array.isArray(stats?.claimedMilestoneIds) ? stats.claimedMilestoneIds : [];
+    if (claimedIds.includes(mId)) {
+      res.status(409).json({ success: false, alreadyClaimed: true, error: `Milestone ${mId} already claimed for this wallet.` });
+      return;
+    }
+
+    const baseRewardMap: Record<string, { level: number; required: number; baseUsd: number }> = {
+      'm-1': { level: 1, required: 10, baseUsd: 20 },
+      'm-2': { level: 2, required: 100, baseUsd: 200 },
+      'm-3': { level: 3, required: 1000, baseUsd: 1000 },
+      'm-4': { level: 4, required: 10000, baseUsd: 4000 },
+      'm-5': { level: 5, required: 100000, baseUsd: 10000 },
+      'm-6': { level: 6, required: 500000, baseUsd: 25000 },
+      'm-7': { level: 7, required: 1000000, baseUsd: 40000 },
+      'm-8': { level: 8, required: 5000000, baseUsd: 150000 },
+      'm-9': { level: 9, required: 10000000, baseUsd: 750000 },
+    };
+    const tierSpec = baseRewardMap[mId];
+    if (tierSpec) {
+      const activeAtLevel = Number(stats?.activeLevelCounts?.[tierSpec.level] || 0);
+      if (activeAtLevel < tierSpec.required) {
+        res.status(400).json({ success: false, error: `Milestone ${mId} target not yet reached (${activeAtLevel}/${tierSpec.required}).` });
+        return;
+      }
+      const dbs = stats?.doubleBonusStatus;
+      let verifiedAmount = tierSpec.baseUsd;
+      let verifiedDouble = false;
+      if (mId === 'm-1' && dbs?.isPromoEnabled && dbs?.l1?.isQualified) {
+        verifiedAmount = 40;
+        verifiedDouble = true;
+      } else if (mId === 'm-2' && dbs?.isPromoEnabled && dbs?.l2?.isQualified) {
+        verifiedAmount = 400;
+        verifiedDouble = true;
+      }
+      const deterministicId = `milestone_${normAddr}_${mId}`;
+      const createdMilestone = db.createTransaction({
+        userAddress,
+        txHash: txHash || `0x${Array.from({ length: 16 }, () => Math.floor(Math.random() * 16).toString(16)).join('')}`,
+        type: 'milestone_reward',
+        amount: verifiedAmount,
+        currency,
+        status: 'Confirmed',
+        details: verifiedDouble
+          ? `Team Career Milestone (Level ${tierSpec.level}) — 2X Double Bonus Earned`
+          : (details || `Team Career Milestone (Level ${tierSpec.level}) Earned`),
+        blockNumber: 42900000 + Math.floor(Math.random() * 50000),
+      });
+      if (createdMilestone) {
+        (createdMilestone as any).milestoneId = mId;
+        (createdMilestone as any).doubleBonusApplied = verifiedDouble;
+        syncDocument('transactions', deterministicId, {
+          ...createdMilestone,
+          id: deterministicId,
+          milestoneId: mId,
+          doubleBonusApplied: verifiedDouble,
+        }).catch(() => {});
+      }
+      res.json({ success: true, transaction: createdMilestone, verifiedAmount, doubleBonusApplied: verifiedDouble });
+      return;
+    }
+  }
+
   const created = db.createTransaction({
     userAddress,
     txHash: txHash || `0x${Array.from({ length: 16 }, () => Math.floor(Math.random() * 16).toString(16)).join('')}`,
@@ -2128,6 +2195,11 @@ app.post('/api/transactions/record', (req: Request, res: Response) => {
     details: details || 'Platform transaction',
     blockNumber: 42900000 + Math.floor(Math.random() * 50000),
   });
+
+  if (created && milestoneId) {
+    (created as any).milestoneId = String(milestoneId);
+    (created as any).doubleBonusApplied = Boolean(doubleBonusApplied);
+  }
 
   // Adjust balance if applicable
   if (type === 'claim' || type === 'faucet' || type === 'referral_bonus') {

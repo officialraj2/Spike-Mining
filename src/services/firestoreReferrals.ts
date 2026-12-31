@@ -1,6 +1,11 @@
 import { doc, setDoc, getDocs, getDoc, collection, query, where } from 'firebase/firestore';
 import { db } from '../firebase';
 import { HashrateLevelInfo } from '../types';
+import {
+  DoubleBonusStatus,
+  computeDoubleBonusStatus,
+  pickEarliestValidTimestamp,
+} from '../utils/doubleBonusPromo';
 
 export interface FirestoreReferralRecord {
   id: string;
@@ -312,6 +317,7 @@ export interface ResolvedReferralItem {
   volumeUsdt: number;
   commissionUsdt: number;
   hasActiveMining?: boolean;
+  activationMs?: number | null;
 }
 
 export interface FirestoreReferralTreeStats {
@@ -330,7 +336,9 @@ export interface FirestoreReferralTreeStats {
   todayEarning: number;
   unlockedReferralLevels: number;
   milestoneRewardsClaimed: number;
+  claimedMilestoneIds?: string[];
   hashrateInfo?: HashrateLevelInfo;
+  doubleBonusStatus?: DoubleBonusStatus;
 }
 
 /**
@@ -834,8 +842,22 @@ export async function getReferralsFromFirestore(walletAddress: string): Promise<
       console.warn('[Firestore referrals collection fetch notice]:', e);
     }
 
-    // Fetch all records from 'users' collection once (captures both referredBy links and active mining status)
+    // Fetch all records from 'users' collection once (captures referredBy, active mining status, and immutable join timestamps)
     const activeMinersSet = new Set<string>();
+    const userActivationMap = new Map<string, number>();
+    const userCycleFallbackMap = new Map<string, number>();
+    const recordEarliestActivation = (addr: string, ...candidates: unknown[]) => {
+      const a = addr.toLowerCase().trim();
+      if (!a) return;
+      const earliest = pickEarliestValidTimestamp(...candidates);
+      if (earliest !== null) {
+        const prev = userActivationMap.get(a);
+        if (prev === undefined || earliest < prev) {
+          userActivationMap.set(a, earliest);
+        }
+      }
+    };
+
     let targetUserDoc: any = null;
     try {
       const userSnap = await getDocs(collection(db, 'users'));
@@ -847,8 +869,16 @@ export async function getReferralsFromFirestore(walletAddress: string): Promise<
         if (addrNorm === norm) {
           targetUserDoc = uData;
         }
-        if (addrNorm && (uData.hasActivatedMining || uData.hasDepositedTreasury || (uData.miningCycleStartTime && Number(uData.miningCycleStartTime) > 0))) {
+        const isActive = Boolean(
+          uData.hasActivatedMining ||
+          uData.hasDepositedTreasury ||
+          (uData.miningCycleStartTime && Number(uData.miningCycleStartTime) > 0)
+        );
+        if (addrNorm && isActive) {
           activeMinersSet.add(addrNorm);
+          recordEarliestActivation(addrNorm, uData.firstMiningStart, uData.activatedAt, uData.createdAt);
+          const cycleMs = pickEarliestValidTimestamp(uData.miningCycleStartTime);
+          if (cycleMs !== null) userCycleFallbackMap.set(addrNorm, cycleMs);
         }
         if (refAddr && refereeAddr && refAddr.toLowerCase() !== addrNorm) {
           const key = `ref_${addrNorm}`;
@@ -891,6 +921,7 @@ export async function getReferralsFromFirestore(walletAddress: string): Promise<
         const addr = (sData.userAddress || '').toLowerCase().trim();
         if (addr && (sData.status === 'mining' || sData.status === 'active' || (sData.startTime && Number(sData.startTime) > 0))) {
           activeMinersSet.add(addr);
+          recordEarliestActivation(addr, sData.startTime, sData.createdAt);
         }
       });
     } catch {}
@@ -1003,20 +1034,37 @@ export async function getReferralsFromFirestore(walletAddress: string): Promise<
       return timeB - timeA; // Newest joins at the top (datewise descending)
     });
 
-    // Query only referral_bonus & milestone_reward transactions (avoids reading claim history)
+    // Query referral_bonus, milestone_reward & deposit transactions (deposits give exact immutable activation timestamp)
     const todayIso = new Date().toISOString().slice(0, 10);
     let referralBonusFromTx = 0;
     let todayReferralBonus = 0;
     let milestoneRewardsClaimed = 0;
     let todayMilestoneBonus = 0;
+    const claimedMilestoneIdsSet = new Set<string>();
+    let doubleBonusPromoEnabled = true;
+
+    try {
+      const settingsSnap = await getDoc(doc(db, 'settings', 'global'));
+      if (settingsSnap.exists()) {
+        const sData = settingsSnap.data() as any;
+        if (typeof sData.doubleBonusPromoEnabled === 'boolean') {
+          doubleBonusPromoEnabled = sData.doubleBonusPromoEnabled;
+        }
+      }
+    } catch {}
+
     try {
       const bonusSnap = await getDocs(
-        query(collection(db, 'transactions'), where('type', 'in', ['referral_bonus', 'milestone_reward']))
+        query(collection(db, 'transactions'), where('type', 'in', ['referral_bonus', 'milestone_reward', 'deposit']))
       );
       bonusSnap.forEach((d) => {
         const t = d.data() as any;
         const txUser = String(t.userAddress || '').toLowerCase().trim();
         const amt = Number(t.amount) || 0;
+        if (t.type === 'deposit' && txUser && t.status !== 'Rejected') {
+          recordEarliestActivation(txUser, t.timestamp, t.createdAt);
+          return;
+        }
         if (txUser !== norm || amt <= 0 || t.status === 'Rejected') return;
         const isToday = String(t.timestamp || '').slice(0, 10) === todayIso;
         if (t.type === 'referral_bonus') {
@@ -1025,11 +1073,54 @@ export async function getReferralsFromFirestore(walletAddress: string): Promise<
         } else if (t.type === 'milestone_reward') {
           milestoneRewardsClaimed += amt;
           if (isToday) todayMilestoneBonus += amt;
+          if (t.milestoneId) {
+            claimedMilestoneIdsSet.add(String(t.milestoneId));
+          } else {
+            const matchId = d.id.match(/(m-[1-9])/);
+            if (matchId) {
+              claimedMilestoneIdsSet.add(matchId[1]);
+            } else {
+              const detailsStr = String(t.details || '');
+              const lvlMatch = detailsStr.match(/Level\s+([1-9])/i);
+              if (lvlMatch) claimedMilestoneIdsSet.add(`m-${lvlMatch[1]}`);
+            }
+          }
         }
       });
     } catch (txErr) {
       console.warn('[Firestore bonus tx fetch notice]:', txErr);
     }
+
+    // Attach immutable activationMs onto each resolved member
+    referrals.forEach((r) => {
+      const rAddr = (r.refereeAddress || r.address || '').toLowerCase().trim();
+      if (r.hasActiveMining) {
+        r.activationMs =
+          userActivationMap.get(rAddr) ??
+          userCycleFallbackMap.get(rAddr) ??
+          pickEarliestValidTimestamp(r.createdAt, r.joinedAt);
+      } else {
+        r.activationMs = null;
+      }
+    });
+
+    const userHasActive = activeMinersSet.has(norm);
+    const userActivationMs = userHasActive
+      ? (userActivationMap.get(norm) ?? userCycleFallbackMap.get(norm) ?? null)
+      : null;
+
+    const doubleBonusStatus = computeDoubleBonusStatus({
+      promoEnabled: doubleBonusPromoEnabled,
+      userActivationMs,
+      hasActiveMining: userHasActive,
+      activeDirectCount: activeDirectPartners,
+      activeL2Count: activeLevelCounts[2] || 0,
+      members: referrals.map((r) => ({
+        tier: r.tier,
+        hasActiveMining: Boolean(r.hasActiveMining),
+        activationMs: r.activationMs,
+      })),
+    });
 
     const edgeCommTotal = referrals
       .filter((r) => r.tier === 1)
@@ -1059,10 +1150,59 @@ export async function getReferralsFromFirestore(walletAddress: string): Promise<
       todayEarning,
       unlockedReferralLevels,
       milestoneRewardsClaimed: +milestoneRewardsClaimed.toFixed(2),
+      claimedMilestoneIds: Array.from(claimedMilestoneIdsSet),
       hashrateInfo,
+      doubleBonusStatus,
     };
   } catch (err: any) {
     console.warn('[Firestore Referral Stats Handled]:', err?.message || err);
     return emptyStats;
+  }
+}
+
+/**
+ * Idempotently record a claimed milestone reward (including Double Bonus payouts)
+ * directly in Firestore under deterministic doc ID `milestone_{normAddr}_{milestoneId}`.
+ * Guarantees each wallet can claim each milestone level at most once.
+ */
+export async function recordMilestoneClaimInFirestore(params: {
+  walletAddress: string;
+  milestoneId: string;
+  milestoneLabel: string;
+  amountUsd: number;
+  txHash: string;
+  doubleBonusApplied?: boolean;
+}): Promise<{ recorded: boolean; alreadyClaimed: boolean }> {
+  try {
+    const norm = (params.walletAddress || '').toLowerCase().trim();
+    const mId = (params.milestoneId || '').toLowerCase().trim();
+    if (!norm.startsWith('0x') || !mId || params.amountUsd <= 0) {
+      return { recorded: false, alreadyClaimed: false };
+    }
+    const docId = `milestone_${norm}_${mId}`;
+    const ref = doc(db, 'transactions', docId);
+    const existing = await getDoc(ref);
+    if (existing.exists()) {
+      return { recorded: false, alreadyClaimed: true };
+    }
+    await setDoc(ref, {
+      id: docId,
+      userAddress: params.walletAddress,
+      type: 'milestone_reward',
+      milestoneId: mId,
+      amount: params.amountUsd,
+      currency: 'USDT',
+      status: 'Confirmed',
+      doubleBonusApplied: Boolean(params.doubleBonusApplied),
+      details: params.doubleBonusApplied
+        ? `Team Career Milestone (${params.milestoneLabel}) — 2X Double Bonus Earned`
+        : `Team Career Milestone (${params.milestoneLabel}) Earned`,
+      txHash: params.txHash,
+      timestamp: new Date().toISOString(),
+    });
+    return { recorded: true, alreadyClaimed: false };
+  } catch (err) {
+    console.warn('[Firestore milestone claim write notice]:', err);
+    return { recorded: false, alreadyClaimed: false };
   }
 }

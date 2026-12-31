@@ -866,8 +866,39 @@ export const GoldenHawkMiningSection: React.FC<GoldenHawkMiningSectionProps> = (
     }
   };
 
+  // Roadmap-style animated dotted cyan arrow connector between stacked boxes
+  const renderNexusConnector = () => (
+    <div className="relative flex flex-col items-center justify-center py-0.5 select-none pointer-events-none" aria-hidden="true">
+      <svg className="w-8 h-9 sm:h-10 overflow-visible" viewBox="0 0 32 40">
+        <line
+          x1="16"
+          y1="0"
+          x2="16"
+          y2="34"
+          stroke="#00F0FF"
+          strokeWidth="2.5"
+          strokeDasharray="5 4"
+          strokeLinecap="round"
+          className="animate-flow-dash"
+        />
+        <polyline
+          points="10,27 16,35 22,27"
+          fill="none"
+          stroke="#00F0FF"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+      <div className="relative -mt-1.5 flex items-center justify-center">
+        <span className="absolute w-3.5 h-3.5 rounded-full bg-[#00F0FF]/80 shadow-[0_0_14px_#00F0FF] animate-ping" />
+        <span className="relative w-2 h-2 rounded-full bg-[#00F0FF] shadow-[0_0_10px_#00F0FF]" />
+      </div>
+    </div>
+  );
+
   return (
-    <div className="space-y-6 sm:space-y-8 w-full">
+    <div className="flex flex-col w-full">
       {/* ============================================================
           SECTION 1A: SPIKE APEX MINING MEDALLION HEADER BOX
           (Separate box; "Live 3D Medallion Hashrate Core" badge removed)
@@ -882,9 +913,9 @@ export const GoldenHawkMiningSection: React.FC<GoldenHawkMiningSectionProps> = (
         <ChristmasCardBackdrop enabled={christmasThemeEnabled} index={0} objectPosition="object-[50%_25%]" />
         {!christmasThemeEnabled && (
           <>
-            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(212,175,55,0.18)_0%,transparent_70%)] pointer-events-none" />
-            <div className="absolute -left-24 -top-24 w-64 h-64 bg-[#D4AF37]/15 rounded-full blur-[90px] pointer-events-none" />
-            <div className="absolute -right-24 -bottom-24 w-64 h-64 bg-[#00F0FF]/12 rounded-full blur-[90px] pointer-events-none" />
+            <div className="absolute inset-0 pointer-events-none" style={{ background: 'radial-gradient(ellipse at top, rgba(212,175,55,0.18) 0%, transparent 70%)' }} />
+            <div className="absolute -left-24 -top-24 w-64 h-64 rounded-full pointer-events-none" style={{ background: 'radial-gradient(circle, rgba(212,175,55,0.18) 0%, transparent 68%)' }} />
+            <div className="absolute -right-24 -bottom-24 w-64 h-64 rounded-full pointer-events-none" style={{ background: 'radial-gradient(circle, rgba(0,240,255,0.14) 0%, transparent 68%)' }} />
           </>
         )}
 
@@ -897,271 +928,221 @@ export const GoldenHawkMiningSection: React.FC<GoldenHawkMiningSectionProps> = (
         </p>
       </section>
 
+      {renderNexusConnector()}
+
       {/* ============================================================
-          SECTION 1B: THE ROTATING 3D MINING RING BOX
-          (Dedicated separate box for the mining ring & orbital stage)
+          SECTION 1B: COMPACT ELECTRIC-BLUE NEXUS MINING BOX
+          (Roadmap-style electric cyan Nexus core, dot-matrix grid, laser sweep,
+           radar wave, glowing satellite beacons & 3 orbiting SPIKE coins)
          ============================================================ */}
       <section
-        className={`relative overflow-hidden rounded-3xl bg-gradient-to-b from-[#071322] via-[#0a1a2e] to-[#040e1a] border-2 p-6 sm:p-10 transition-all ${
+        className={`relative overflow-hidden rounded-3xl bg-gradient-to-b from-[#091a2e] via-[#051322] to-[#030b14] border-2 px-4 sm:px-8 py-5 sm:py-6 transition-all ${
           christmasThemeEnabled
             ? CHRISTMAS_SNOW_CARD_CLASS
-            : 'border-[#00F0FF]/45 shadow-[0_0_45px_rgba(0,240,255,0.2)]'
+            : 'border-[#00F0FF]/55 shadow-[0_0_50px_rgba(0,240,255,0.22)] animate-box-glow-cyan'
         }`}
       >
         <ChristmasCardBackdrop enabled={christmasThemeEnabled} index={2} objectPosition="object-[50%_40%]" />
-        {/* Background Energy Glows (hidden in Christmas snow theme) */}
+
+        {/* Roadmap Signature Electric-Blue Backdrop Effects (hidden in Christmas snow theme) */}
         {!christmasThemeEnabled && (
           <>
-            <div className="absolute -top-32 -left-32 w-96 h-96 bg-[#D4AF37]/12 rounded-full blur-[110px] pointer-events-none" />
-            <div className="absolute -bottom-32 -right-32 w-96 h-96 bg-[#00F0FF]/15 rounded-full blur-[110px] pointer-events-none" />
-            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full h-full bg-[radial-gradient(ellipse_at_center,rgba(0,240,255,0.06)_0%,transparent_70%)] pointer-events-none" />
-            <div className="absolute inset-0 bg-[linear-gradient(to_right,#1c2b3b15_1px,transparent_1px),linear-gradient(to_bottom,#1c2b3b15_1px,transparent_1px)] bg-[size:24px_24px] pointer-events-none" />
+            {/* Top Laser Sweep Stripe */}
+            <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#00F0FF] to-transparent animate-laser-sweep pointer-events-none" />
+            {/* Cyan Dot-Matrix Circuit Grid */}
+            <div className="absolute inset-0 bg-[radial-gradient(#00F0FF_1px,transparent_1px)] [background-size:22px_22px] opacity-15 pointer-events-none" />
+            {/* Soft Blue/Cyan Ambient Auras (zero-blur gradients for smooth Android FPS) */}
+            <div className="absolute -top-24 -left-24 w-64 h-64 rounded-full pointer-events-none" style={{ background: 'radial-gradient(circle, rgba(0,240,255,0.2) 0%, transparent 68%)' }} />
+            <div className="absolute -bottom-24 -right-24 w-64 h-64 rounded-full pointer-events-none" style={{ background: 'radial-gradient(circle, rgba(0,240,255,0.15) 0%, transparent 68%)' }} />
           </>
         )}
 
-        {/* Center 3D Logo Rotation Stage */}
-        <div className="relative z-10 flex flex-col items-center justify-center select-none py-4 sm:py-6">
-          <div className="relative w-80 h-80 sm:w-96 sm:h-96 md:w-[420px] md:h-[420px] flex items-center justify-center">
-            {/* Sonic Expanding Rings from Coin Center (Active only during ongoing 24h mining) */}
-            {isActivelyMining && (
-              <>
-                <div
-                  className="absolute inset-4 rounded-full border border-[#D4AF37]/35 pointer-events-none animate-ping"
-                  style={{ animationDuration: isTurbo ? '1.4s' : '2.8s' }}
-                />
-                <div
-                  className="absolute -inset-4 rounded-full border border-[#00F0FF]/30 pointer-events-none animate-pulse"
-                  style={{ animationDuration: '2s' }}
-                />
-                <div className="absolute -inset-10 rounded-full border border-dashed border-[#D4AF37]/20 pointer-events-none animate-[spin_24s_linear_infinite]" />
-              </>
-            )}
-
-            {/* Glowing Golden & Cyan Backdrop Vortex */}
+        {/* Compact Centered Electric-Blue Nexus Stage */}
+        <div className="relative z-10 flex flex-col items-center justify-center select-none gap-4">
+          <div className="relative w-56 h-56 sm:w-64 sm:h-64 md:w-72 md:h-72 flex items-center justify-center">
+            {/* Glowing Orbital Ring 1 with Cyan Satellite Beacon (Roadmap Style) */}
             <div
-              className={`absolute inset-6 rounded-full transition-all duration-700 blur-2xl ${
+              className={`absolute inset-1 rounded-full border border-[#00F0FF]/30 pointer-events-none flex items-start justify-center will-change-transform ${
+                isActivelyMining ? 'animate-spin [animation-duration:28s]' : ''
+              }`}
+            >
+              <div className="w-2.5 h-2.5 rounded-full bg-[#00F0FF] shadow-[0_0_12px_#00F0FF] -mt-1.5 animate-ping" />
+            </div>
+
+            {/* Glowing Orbital Ring 2 (Dashed Gold Counter-Rotation) with Gold Beacon */}
+            <div
+              className={`absolute inset-6 rounded-full border border-dashed border-[#D4AF37]/30 pointer-events-none flex items-end justify-center will-change-transform ${
+                isActivelyMining ? 'animate-spin [animation-duration:36s] [animation-direction:reverse]' : ''
+              }`}
+            >
+              <div className="w-2 h-2 rounded-full bg-[#D4AF37] shadow-[0_0_10px_#D4AF37] -mb-1" />
+            </div>
+
+            {/* Outer Subtle Cyan Halo Ring */}
+            <div className="absolute -inset-2 rounded-full border border-[#00F0FF]/10 pointer-events-none" />
+
+            {/* Soft Cyan-Blue Core Vortex Glow */}
+            <div
+              className={`absolute inset-12 rounded-full blur-2xl transition-all duration-700 pointer-events-none ${
                 isActivelyMining
-                  ? isTurbo
-                    ? 'bg-gradient-to-tr from-[#D4AF37]/45 via-amber-400/40 to-[#00F0FF]/35 scale-110'
-                    : 'bg-gradient-to-tr from-[#D4AF37]/25 via-amber-500/20 to-[#00F0FF]/25 scale-100'
+                  ? 'bg-[#00F0FF]/30 scale-110'
                   : is24hComplete
-                  ? 'bg-gradient-to-tr from-[#D4AF37]/40 via-amber-400/30 to-[#00F0FF]/25 scale-100 animate-pulse'
-                  : 'bg-transparent scale-90'
+                  ? 'bg-[#D4AF37]/30 scale-100 animate-pulse'
+                  : 'bg-[#00F0FF]/10 scale-90'
               }`}
             />
 
-            {/* The Center SPIKE Gold Medallion Coin */}
+            {/* Center Roadmap-Style Electric-Blue Nexus Core with Radar Ripple */}
             <div
-              className={`relative z-20 w-48 h-48 sm:w-56 sm:h-56 md:w-64 md:h-64 rounded-full transition-all duration-500 ${
-                isActivelyMining
-                  ? 'animate-[coin3DTilt_8s_ease-in-out_infinite]'
-                  : is24hComplete
-                  ? 'scale-100 ring-4 ring-[#D4AF37] shadow-[0_0_40px_rgba(212,175,55,0.7)]'
-                  : 'scale-95 grayscale opacity-80'
-              }`}
-              style={{
-                boxShadow: isActivelyMining
-                  ? isTurbo
-                    ? '0 0 50px rgba(212,175,55,0.7), inset 0 0 25px rgba(0,240,255,0.4)'
-                    : '0 0 35px rgba(212,175,55,0.5), inset 0 0 15px rgba(0,240,255,0.3)'
-                  : is24hComplete
-                  ? '0 0 45px rgba(212,175,55,0.85), inset 0 0 20px rgba(212,175,55,0.45)'
-                  : 'none',
-              }}
+              onClick={handleStrikeBlock}
+              title="Tap to pulse validator core"
+              className="relative z-20 cursor-pointer group"
             >
-              {/* Outer Serrated Gold Coin Rim */}
-              <div className="absolute inset-0 rounded-full border-[5px] border-[#D4AF37] ring-4 ring-[#ffe088]/40 shadow-2xl bg-gradient-to-b from-[#1a2d42] to-[#040e1b] overflow-hidden flex items-center justify-center">
-                <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(255,224,136,0.3)_0%,transparent_60%)] pointer-events-none" />
+              {/* Expanding Outward Radar Wave */}
+              {isActivelyMining && (
+                <div className="absolute -inset-3 rounded-full bg-[#00F0FF]/20 animate-radar-wave pointer-events-none" />
+              )}
 
-                <div
-                  className={`absolute inset-2 rounded-full bg-gradient-to-tr from-[#020b17] via-[#0a2747] to-[#04162c] border-2 border-[#00F0FF]/40 overflow-hidden flex items-center justify-center ${
-                    isActivelyMining ? 'animate-[vortexSwirl_16s_linear_infinite]' : ''
-                  }`}
-                >
-                  <svg
-                    viewBox="0 0 200 200"
-                    className="absolute inset-0 w-full h-full opacity-60 pointer-events-none"
-                  >
-                    <defs>
-                      <linearGradient id="sonicGold" x1="0%" y1="0%" x2="100%" y2="100%">
-                        <stop offset="0%" stopColor="#00F0FF" stopOpacity="0.8" />
-                        <stop offset="50%" stopColor="#D4AF37" stopOpacity="0.9" />
-                        <stop offset="100%" stopColor="#00F0FF" stopOpacity="0" />
-                      </linearGradient>
-                    </defs>
-                    <path
-                      d="M 30,100 C 50,40 150,40 170,100 C 150,160 50,160 30,100 Z"
-                      fill="none"
-                      stroke="url(#sonicGold)"
-                      strokeWidth="2.5"
-                      strokeDasharray="18 10"
-                    />
-                    <path
-                      d="M 50,100 C 70,60 130,60 150,100 C 130,140 70,140 50,100 Z"
-                      fill="none"
-                      stroke="#00F0FF"
-                      strokeWidth="1.5"
-                      strokeDasharray="8 6"
-                      opacity="0.8"
-                    />
-                  </svg>
-                </div>
+              <div
+                className={`relative w-28 h-28 sm:w-32 sm:h-32 md:w-36 md:h-36 rounded-full bg-gradient-to-b from-[#0d2642] via-[#07192d] to-[#04101f] border-2 p-2.5 flex items-center justify-center transition-transform duration-300 group-hover:scale-105 ${
+                  isActivelyMining
+                    ? 'border-[#00F0FF] shadow-[0_0_42px_rgba(0,240,255,0.65),inset_0_0_18px_rgba(0,240,255,0.28)] animate-core-breathing'
+                    : is24hComplete
+                    ? 'border-[#D4AF37] shadow-[0_0_38px_rgba(212,175,55,0.7)]'
+                    : 'border-[#00F0FF]/35 opacity-75 grayscale'
+                }`}
+              >
+                {/* Internal Electric-Blue Sheen */}
+                <div className="absolute inset-0 rounded-full bg-[radial-gradient(ellipse_at_30%_22%,rgba(0,240,255,0.32)_0%,transparent_58%)] pointer-events-none" />
 
+                {/* Official SPIKE Medallion Logo */}
                 <img
                   src={SPIKE_LOGO_URL}
-                  alt="SPIKE Gold Medallion"
-                  className="relative z-10 w-40 h-40 sm:w-48 sm:h-48 md:w-56 md:h-56 object-contain drop-shadow-[0_0_20px_rgba(212,175,55,0.7)] select-none pointer-events-none"
+                  alt="SPIKE Nexus Core"
+                  onError={(e) => { e.currentTarget.src = '/spike_logo.png'; }}
+                  className="relative z-10 w-full h-full object-contain filter drop-shadow-[0_0_16px_rgba(0,240,255,0.85)] select-none pointer-events-none"
                   referrerPolicy="no-referrer"
                 />
 
                 {isStriking && (
-                  <div className="absolute inset-0 bg-[#ffe088] rounded-full animate-ping opacity-80 pointer-events-none z-30" />
+                  <div className="absolute inset-0 bg-[#00F0FF] rounded-full animate-ping opacity-65 pointer-events-none z-30" />
                 )}
+              </div>
+            </div>
 
-                {/* Active Hashrate Floating Badge */}
-                <div className={`absolute bottom-3 left-1/2 -translate-x-1/2 z-30 bg-[#061424]/95 backdrop-blur-md border px-4 py-1.5 rounded-full flex items-center gap-2 whitespace-nowrap shadow-xl ${
-                  is24hComplete
-                    ? 'border-amber-400/60 shadow-[0_0_15px_rgba(245,158,11,0.5)] animate-pulse'
-                    : 'border-[#00F0FF]/50 shadow-[0_0_15px_rgba(0,240,255,0.4)]'
-                }`}>
-                  <span className={`w-2 h-2 rounded-full animate-pulse ${is24hComplete ? 'bg-amber-400' : 'bg-[#00F0FF]'}`}></span>
-                  <span className={`text-xs font-headline font-extrabold tabular-nums tracking-wide ${is24hComplete ? 'text-amber-300' : 'text-[#00F0FF]'}`}>
-                    {is24hComplete ? '24H STOPPED' : `${activeHashrate} ${activeUnit}`}
-                  </span>
-                  <span className="text-xs font-headline text-[#D4AF37] uppercase font-bold">
-                    {is24hComplete ? 'CLAIM TO RESUME' : activeLevel}
-                  </span>
+            {/* Orbiting Mini SPIKE Coin #1 — Outer Electric Cyan Ring */}
+            <div
+              className={`absolute inset-0 pointer-events-none transition-opacity duration-700 will-change-transform ${
+                isActivelyMining
+                  ? 'animate-[spin_9s_linear_infinite]'
+                  : is24hComplete
+                  ? 'opacity-95'
+                  : 'opacity-45'
+              }`}
+            >
+              <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1">
+                <div className="relative flex items-center justify-center">
+                  <div className="absolute inset-0 rounded-full bg-[#00F0FF]/45 blur-md" />
+                  <div className="relative w-9 h-9 sm:w-10 sm:h-10 rounded-full p-[2.5px] bg-gradient-to-br from-[#a5f8ff] via-[#00F0FF] to-[#007799] shadow-[0_0_20px_rgba(0,240,255,0.9)]">
+                    <div className="w-full h-full rounded-full bg-gradient-to-b from-[#0d2642] to-[#051221] flex items-center justify-center overflow-hidden p-1 border border-[#00F0FF]/40">
+                      <img
+                        src={SPIKE_LOGO_URL}
+                        alt="SPIKE Orbit Coin 1"
+                        onError={(e) => { e.currentTarget.src = '/spike_logo.png'; }}
+                        className="w-full h-full object-contain drop-shadow-[0_0_8px_rgba(0,240,255,0.85)]"
+                        referrerPolicy="no-referrer"
+                      />
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
 
-            {/* 3 Rotating Copies of Official SPIKE Logo Medallion */}
+            {/* Orbiting Mini SPIKE Coin #2 — Mid Gold Ring (Counter-Rotation) */}
             <div
-              className={`absolute inset-0 pointer-events-none transition-all duration-700 ${
+              className={`absolute inset-3 pointer-events-none transition-opacity duration-700 will-change-transform ${
                 isActivelyMining
-                  ? isTurbo
-                    ? 'animate-[spin_12s_linear_infinite]'
-                    : 'animate-[spin_20s_linear_infinite]'
+                  ? 'animate-[spin_12s_linear_infinite_reverse]'
+                  : is24hComplete
+                  ? 'opacity-95'
+                  : 'opacity-45'
+              }`}
+            >
+              <div className="absolute bottom-2 left-0">
+                <div className="relative flex items-center justify-center">
+                  <div className="absolute inset-0 rounded-full bg-[#D4AF37]/40 blur-md" />
+                  <div className="relative w-8 h-8 sm:w-9 sm:h-9 rounded-full p-[2.5px] bg-gradient-to-br from-[#ffe088] via-[#D4AF37] to-[#8a6a12] shadow-[0_0_18px_rgba(212,175,55,0.85)]">
+                    <div className="w-full h-full rounded-full bg-gradient-to-b from-[#0e243a] to-[#051221] flex items-center justify-center overflow-hidden p-1 border border-[#ffe088]/35">
+                      <img
+                        src={SPIKE_LOGO_URL}
+                        alt="SPIKE Orbit Coin 2"
+                        onError={(e) => { e.currentTarget.src = '/spike_logo.png'; }}
+                        className="w-full h-full object-contain drop-shadow-[0_0_6px_rgba(212,175,55,0.85)]"
+                        referrerPolicy="no-referrer"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Orbiting Mini SPIKE Coin #3 — Inner Bright Cyan Ring */}
+            <div
+              className={`absolute inset-5 pointer-events-none transition-opacity duration-700 will-change-transform ${
+                isActivelyMining
+                  ? 'animate-[spin_15s_linear_infinite]'
                   : is24hComplete
                   ? 'opacity-90'
                   : 'opacity-40'
               }`}
             >
-              <div className="absolute -top-4 left-1/2 -translate-x-1/2 pointer-events-auto group">
+              <div className="absolute bottom-1 right-1">
                 <div className="relative flex items-center justify-center">
-                  <div className={`w-13 h-13 sm:w-14 sm:h-14 rounded-full p-1 bg-gradient-to-tr from-[#0d1d2c] via-[#122130] to-[#0a0f1d] border-2 border-[#D4AF37] backdrop-blur-md transition-transform duration-300 group-hover:scale-110 ${
-                    is24hComplete ? 'shadow-[0_0_28px_rgba(212,175,55,0.9)] animate-pulse' : 'shadow-[0_0_24px_rgba(212,175,55,0.8)]'
-                  }`}>
-                    <img
-                      src={SPIKE_LOGO_URL}
-                      alt="SPIKE Validator Copy 1"
-                      onError={(e) => { e.currentTarget.src = '/spike_logo.png'; }}
-                      className="w-full h-full object-contain drop-shadow-[0_2px_8px_rgba(212,175,55,0.7)]"
-                      referrerPolicy="no-referrer"
-                    />
+                  <div className="absolute inset-0 rounded-full bg-[#00F0FF]/40 blur-md" />
+                  <div className="relative w-7 h-7 sm:w-8 sm:h-8 rounded-full p-[2px] bg-gradient-to-br from-[#cffaff] via-[#00F0FF] to-[#005f7a] shadow-[0_0_16px_rgba(0,240,255,0.8)]">
+                    <div className="w-full h-full rounded-full bg-gradient-to-b from-[#0d2642] to-[#04101f] flex items-center justify-center overflow-hidden p-0.5 border border-[#00F0FF]/35">
+                      <img
+                        src={SPIKE_LOGO_URL}
+                        alt="SPIKE Orbit Coin 3"
+                        onError={(e) => { e.currentTarget.src = '/spike_logo.png'; }}
+                        className="w-full h-full object-contain drop-shadow-[0_0_6px_rgba(0,240,255,0.8)]"
+                        referrerPolicy="no-referrer"
+                      />
+                    </div>
                   </div>
-                  <span className="absolute -top-1.5 -right-1.5 text-[#D4AF37] text-xs font-bold animate-pulse drop-shadow-[0_0_8px_#D4AF37]">
-                    ✦
-                  </span>
-                  <div className="absolute inset-0 rounded-full bg-[#D4AF37]/25 blur-md pointer-events-none"></div>
                 </div>
               </div>
             </div>
-
-            <div
-              className={`absolute inset-0 pointer-events-none transition-all duration-700 ${
-                isActivelyMining
-                  ? isTurbo
-                    ? 'animate-[spin_15s_linear_infinite_reverse]'
-                    : 'animate-[spin_26s_linear_infinite_reverse]'
-                  : is24hComplete
-                  ? 'opacity-90'
-                  : 'opacity-40'
-              }`}
-            >
-              <div className="absolute bottom-5 -left-4 pointer-events-auto group">
-                <div className="relative flex items-center justify-center">
-                  <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-full p-0.5 bg-gradient-to-br from-[#0d1d2c] to-[#051424] border-2 border-[#00F0FF] shadow-[0_0_20px_rgba(0,240,255,0.85)] backdrop-blur-md transition-transform duration-300 group-hover:scale-110">
-                    <img
-                      src={SPIKE_LOGO_URL}
-                      alt="SPIKE Validator Copy 2"
-                      onError={(e) => { e.currentTarget.src = '/spike_logo.png'; }}
-                      className="w-full h-full object-contain drop-shadow-[0_2px_8px_rgba(0,240,255,0.8)]"
-                      referrerPolicy="no-referrer"
-                    />
-                  </div>
-                  <span className="absolute -top-1 -left-1 text-[#00F0FF] text-[11px] font-bold drop-shadow-[0_0_8px_#00F0FF]">
-                    ✦
-                  </span>
-                  <div className="absolute inset-0 rounded-full bg-[#00F0FF]/30 blur-md pointer-events-none"></div>
-                </div>
-              </div>
-            </div>
-
-            <div
-              className={`absolute inset-0 pointer-events-none transition-all duration-700 ${
-                isActivelyMining
-                  ? isTurbo
-                    ? 'animate-[spin_18s_linear_infinite]'
-                    : 'animate-[spin_32s_linear_infinite]'
-                  : is24hComplete
-                  ? 'opacity-90'
-                  : 'opacity-40'
-              }`}
-            >
-              <div className="absolute bottom-4 -right-4 pointer-events-auto group">
-                <div className="relative flex items-center justify-center">
-                  <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-full p-1 bg-gradient-to-tr from-[#0a0f1d] via-[#122130] to-[#0d1d2c] border-2 border-[#D4AF37]/90 shadow-[0_0_20px_rgba(212,175,55,0.7)] backdrop-blur-md transition-transform duration-300 group-hover:scale-110">
-                    <img
-                      src={SPIKE_LOGO_URL}
-                      alt="SPIKE Validator Copy 3"
-                      onError={(e) => { e.currentTarget.src = '/spike_logo.png'; }}
-                      className="w-full h-full object-contain drop-shadow-[0_2px_8px_rgba(212,175,55,0.7)]"
-                      referrerPolicy="no-referrer"
-                    />
-                  </div>
-                  <span className="absolute -bottom-1 -right-1 text-[#D4AF37] text-[10px] font-bold drop-shadow-[0_0_8px_#D4AF37]">
-                    ✧
-                  </span>
-                  <div className="absolute inset-0 rounded-full bg-[#D4AF37]/25 blur-md pointer-events-none"></div>
-                </div>
-              </div>
-            </div>
-
-            {/* Orbiting Orbital Trail Rings */}
-            <svg
-              className="absolute inset-0 w-full h-full pointer-events-none opacity-40"
-              viewBox="0 0 320 320"
-            >
-              <ellipse
-                cx="160"
-                cy="160"
-                rx="140"
-                ry="100"
-                fill="none"
-                stroke="url(#orbitGoldGrad)"
-                strokeWidth="1.5"
-                strokeDasharray="6 8"
-                transform="rotate(-15 160 160)"
-              />
-              <defs>
-                <linearGradient id="orbitGoldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#00F0FF" />
-                  <stop offset="50%" stopColor="#D4AF37" />
-                  <stop offset="100%" stopColor="#00F0FF" stopOpacity="0.2" />
-                </linearGradient>
-              </defs>
-            </svg>
           </div>
 
-          {/* Protocol Tier & Block Line */}
-          <div className="mt-4 text-center">
-            <div className={`text-xs ${mutedSlate} font-mono`}>
-              Validator Protocol Tier: <strong className="text-white">{activeLevel}</strong> · Block #{currentBlock.toLocaleString()} Verified ({lastBlockTime})
+          {/* Clean Compact Telemetry Strip (Matching Roadmap Nexus Strip) */}
+          <div className="w-full max-w-xl rounded-xl bg-[#0e2238]/90 border border-[#1c3854] backdrop-blur-md px-4 py-2.5 flex flex-wrap items-center justify-center sm:justify-between gap-x-5 gap-y-2 text-xs font-mono shadow-inner">
+            <div className="flex items-center gap-2">
+              <span className={`w-2 h-2 rounded-full ${is24hComplete ? 'bg-amber-400 animate-pulse' : isActivelyMining ? 'bg-[#00F0FF] animate-pulse' : 'bg-slate-500'}`} />
+              <span className="text-slate-400">Speed</span>
+              <span className={`font-extrabold tabular-nums ${is24hComplete ? 'text-amber-300' : 'text-[#00F0FF]'}`}>
+                {is24hComplete ? 'STOPPED' : `${activeHashrate} ${activeUnit}`}
+              </span>
+            </div>
+
+            <div className="hidden sm:block h-3.5 w-[1px] bg-[#1c3854]" />
+
+            <div className="flex items-center gap-1.5">
+              <span className="text-slate-400">Tier</span>
+              <span className="font-bold text-[#D4AF37] uppercase">{activeLevel}</span>
+            </div>
+
+            <div className="hidden sm:block h-3.5 w-[1px] bg-[#1c3854]" />
+
+            <div className="flex items-center gap-1.5">
+              <span className="text-slate-400">Block</span>
+              <span className="font-bold text-white tabular-nums">#{currentBlock.toLocaleString()}</span>
             </div>
           </div>
         </div>
       </section>
+
+      {renderNexusConnector()}
 
       {/* ============================================================
           SECTION 2A: 24-HOUR MINING LOOT & REWARD CLAIM STATION HEADER BOX
@@ -1177,8 +1158,8 @@ export const GoldenHawkMiningSection: React.FC<GoldenHawkMiningSectionProps> = (
         <ChristmasCardBackdrop enabled={christmasThemeEnabled} index={1} objectPosition="object-[50%_50%]" />
         {!christmasThemeEnabled && (
           <>
-            <div className="absolute -left-20 -top-20 w-56 h-56 bg-[#00F0FF]/12 rounded-full blur-[80px] pointer-events-none" />
-            <div className="absolute -right-20 -bottom-20 w-56 h-56 bg-[#D4AF37]/10 rounded-full blur-[80px] pointer-events-none" />
+            <div className="absolute -left-20 -top-20 w-56 h-56 rounded-full pointer-events-none" style={{ background: 'radial-gradient(circle, rgba(0,240,255,0.14) 0%, transparent 68%)' }} />
+            <div className="absolute -right-20 -bottom-20 w-56 h-56 rounded-full pointer-events-none" style={{ background: 'radial-gradient(circle, rgba(212,175,55,0.12) 0%, transparent 68%)' }} />
           </>
         )}
 
@@ -1191,6 +1172,8 @@ export const GoldenHawkMiningSection: React.FC<GoldenHawkMiningSectionProps> = (
           </p>
         </div>
       </section>
+
+      {renderNexusConnector()}
 
       {/* ============================================================
           SECTION 2B: REWARD CLAIM & YIELD ACTION BOX
@@ -1207,8 +1190,8 @@ export const GoldenHawkMiningSection: React.FC<GoldenHawkMiningSectionProps> = (
         {/* Ambient Top Glow (hidden in Christmas snow theme) */}
         {!christmasThemeEnabled && (
           <>
-            <div className="absolute -top-24 -right-24 w-80 h-80 bg-[#00F0FF]/15 rounded-full blur-[100px] pointer-events-none" />
-            <div className="absolute -bottom-24 -left-24 w-80 h-80 bg-[#D4AF37]/10 rounded-full blur-[100px] pointer-events-none" />
+            <div className="absolute -top-24 -right-24 w-80 h-80 rounded-full pointer-events-none" style={{ background: 'radial-gradient(circle, rgba(0,240,255,0.16) 0%, transparent 68%)' }} />
+            <div className="absolute -bottom-24 -left-24 w-80 h-80 rounded-full pointer-events-none" style={{ background: 'radial-gradient(circle, rgba(212,175,55,0.12) 0%, transparent 68%)' }} />
           </>
         )}
 
@@ -1407,6 +1390,8 @@ export const GoldenHawkMiningSection: React.FC<GoldenHawkMiningSectionProps> = (
           )}
         </div>
       </section>
+
+      {renderNexusConnector()}
 
       {/* ============================================================
           SECTION 3: HASHRATE POWER & STRATUM CLUSTER TELEMETRY

@@ -711,10 +711,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   return (
     <div className="flex flex-col w-full space-y-6 md:space-y-8 pb-12">
-      {/* Celebratory Welcome Live Popup shown on entering Dashboard */}
+      {/* New Year Double Bonus Offer Popup shown on entering Dashboard */}
       <WelcomeLivePopupModal
         isOpen={showWelcomePopup}
         onClose={() => setShowWelcomePopup(false)}
+        onViewOffer={onNavigateToReferrals}
       />
 
       {/* ============================================================

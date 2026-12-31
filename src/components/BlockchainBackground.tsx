@@ -4,10 +4,19 @@ import { SPIKE_LOGO_URL } from '../data/mockData';
 export const BlockchainBackground: React.FC = () => {
   return (
     <div className="fixed inset-0 pointer-events-none overflow-hidden z-0 select-none">
-      {/* Subtle Atmospheric Light Gradients */}
-      <div className="absolute top-0 left-1/4 w-[600px] h-[600px] bg-[#00F0FF]/[0.035] rounded-full blur-[140px]" />
-      <div className="absolute bottom-1/3 right-10 w-[700px] h-[700px] bg-[#D4AF37]/[0.03] rounded-full blur-[160px]" />
-      <div className="absolute -bottom-20 left-10 w-[500px] h-[500px] bg-[#00F0FF]/[0.025] rounded-full blur-[130px]" />
+      {/* Subtle Atmospheric Light Gradients (zero-blur radial gradients for smooth mobile/Android FPS) */}
+      <div
+        className="absolute top-0 left-1/4 w-[600px] h-[600px] rounded-full"
+        style={{ background: 'radial-gradient(circle, rgba(0,240,255,0.05) 0%, transparent 68%)' }}
+      />
+      <div
+        className="absolute bottom-1/3 right-10 w-[700px] h-[700px] rounded-full"
+        style={{ background: 'radial-gradient(circle, rgba(212,175,55,0.045) 0%, transparent 68%)' }}
+      />
+      <div
+        className="absolute -bottom-20 left-10 w-[500px] h-[500px] rounded-full"
+        style={{ background: 'radial-gradient(circle, rgba(0,240,255,0.04) 0%, transparent 68%)' }}
+      />
 
       {/* SVG Blockchain Nodes & Connecting Geometric Lattice Mesh */}
       <svg

@@ -16,7 +16,7 @@ import { Toast } from './components/Toast';
 import { BlockchainBackground } from './components/BlockchainBackground';
 import { ChristmasDashboardBackground } from './components/ChristmasDashboardBackground';
 import { fetchOnChainBalances } from './services/onchainBalance';
-import { registerReferralInFirestore, getReferralsFromFirestore, isUserAlreadyBonded, distributeReferralPoolInFirestore } from './services/firestoreReferrals';
+import { registerReferralInFirestore, getReferralsFromFirestore, isUserAlreadyBonded, distributeReferralPoolInFirestore, recordMilestoneClaimInFirestore } from './services/firestoreReferrals';
 import { persistMiningStart, fetchActiveMiningSession } from './services/miningSessionSync';
 import { getRealActiveAccount, requestWeb3Connection, subscribeToWeb3AccountChanges } from './services/web3WalletSync';
 import { AiMiningAssistant } from './components/AiMiningAssistant';
@@ -1864,7 +1864,12 @@ export default function App() {
     }
   };
 
-  const handleClaimReferralMilestone = (amountUsd: number, milestoneLabel: string = 'Team Milestone') => {
+  const handleClaimReferralMilestone = (
+    amountUsd: number,
+    milestoneLabel: string = 'Team Milestone',
+    milestoneId?: string,
+    doubleBonusApplied?: boolean
+  ) => {
     const userHasActiveMining = Boolean(
       isMasterUser ||
       isAdmin ||
@@ -1884,7 +1889,9 @@ export default function App() {
     const newTx: RewardTransaction = {
       id: `tx-milestone-${Date.now()}`,
       txHash: randomTxHash,
-      rewardSource: `Team Career Milestone Reward (${milestoneLabel})`,
+      rewardSource: doubleBonusApplied
+        ? `Team Career Milestone (${milestoneLabel}) — 2X Double Bonus`
+        : `Team Career Milestone Reward (${milestoneLabel})`,
       amount: amountUsd,
       currency: 'USDT',
       timestamp: 'Just now',
@@ -1896,9 +1903,12 @@ export default function App() {
     setReferralStats((prev: any) => {
       const prevClaimed = Number(prev?.milestoneRewardsClaimed || 0);
       const updatedClaimed = +(prevClaimed + amountUsd).toFixed(2);
+      const prevIds: string[] = Array.isArray(prev?.claimedMilestoneIds) ? prev.claimedMilestoneIds : [];
+      const updatedIds = milestoneId && !prevIds.includes(milestoneId) ? [...prevIds, milestoneId] : prevIds;
       const updated = {
         ...prev,
         milestoneRewardsClaimed: updatedClaimed,
+        claimedMilestoneIds: updatedIds,
       };
       if (walletAddress) {
         try {
@@ -1908,6 +1918,18 @@ export default function App() {
       return updated;
     });
 
+    // Idempotently persist directly to Cloud Firestore (works on static hosting & guarantees 1-time claim)
+    if (walletAddress && milestoneId) {
+      recordMilestoneClaimInFirestore({
+        walletAddress,
+        milestoneId,
+        milestoneLabel,
+        amountUsd,
+        txHash: randomTxHash,
+        doubleBonusApplied: Boolean(doubleBonusApplied),
+      }).catch(() => {});
+    }
+
     // Record milestone reward in backend database
     fetch('/api/transactions/record', {
       method: 'POST',
@@ -1915,9 +1937,13 @@ export default function App() {
       body: JSON.stringify({
         userAddress: walletAddress,
         type: 'milestone_reward',
+        milestoneId: milestoneId || undefined,
+        doubleBonusApplied: Boolean(doubleBonusApplied),
         amount: amountUsd,
         currency: 'USDT',
-        details: `Team Career Milestone (${milestoneLabel}) Earned`,
+        details: doubleBonusApplied
+          ? `Team Career Milestone (${milestoneLabel}) — 2X Double Bonus Earned`
+          : `Team Career Milestone (${milestoneLabel}) Earned`,
         txHash: randomTxHash,
       }),
     }).catch(() => {});
@@ -1925,13 +1951,13 @@ export default function App() {
     // Broadcast milestone claim event so other tabs and components sync
     window.dispatchEvent(
       new CustomEvent('spike_milestone_claimed', {
-        detail: { amount: amountUsd, milestoneLabel, walletAddress },
+        detail: { amount: amountUsd, milestoneLabel, milestoneId, doubleBonusApplied, walletAddress },
       })
     );
 
     addToast(
-      'Milestone Reward Claimed!',
-      `+${amountUsd} USDT milestone bonus unlocked! Ready for withdrawal to your BSC wallet.`,
+      doubleBonusApplied ? '2X Double Bonus Claimed!' : 'Milestone Reward Claimed!',
+      `+${amountUsd} USDT ${doubleBonusApplied ? 'double bonus ' : 'milestone bonus '}unlocked! Ready for withdrawal to your BSC wallet.`,
       'success'
     );
   };

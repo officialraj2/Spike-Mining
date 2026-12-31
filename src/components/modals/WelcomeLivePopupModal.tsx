@@ -1,89 +1,32 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
+import newYearBonusBg from '../../assets/images/new_year_bonus_bg_1798740613036.jpg';
+import {
+  DOUBLE_BONUS_PROMO_START_MS,
+  DOUBLE_BONUS_PROMO_END_MS,
+  formatPromoCountdown,
+} from '../../utils/doubleBonusPromo';
 
 interface WelcomeLivePopupModalProps {
   isOpen: boolean;
   onClose: () => void;
+  onViewOffer?: () => void;
 }
 
-const POPUP_IMAGE_URL = '/assets/aistudio/26ABEEB1-AA22-4D58-808B-0B110C8B0A89_f69558ff.png';
+export const WelcomeLivePopupModal: React.FC<WelcomeLivePopupModalProps> = ({
+  isOpen,
+  onClose,
+  onViewOffer,
+}) => {
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
-interface SparkleStarConfig {
-  top: string;
-  left: string;
-  size: number;
-  delay: string;
-  duration: string;
-  color: string;
-}
-
-interface FloatingSparkConfig {
-  left: string;
-  bottom: string;
-  size: number;
-  delay: string;
-  duration: string;
-  color: string;
-}
-
-const SPARKLE_STARS: SparkleStarConfig[] = [
-  { top: '8%', left: '16%', size: 22, delay: '0s', duration: '2.2s', color: '#fff3b0' },
-  { top: '14%', left: '34%', size: 16, delay: '0.6s', duration: '2.6s', color: '#6bf0ff' },
-  { top: '6%', left: '61%', size: 24, delay: '0.3s', duration: '2.0s', color: '#ffe066' },
-  { top: '12%', left: '78%', size: 18, delay: '1.1s', duration: '2.4s', color: '#ffffff' },
-  { top: '28%', left: '5%', size: 18, delay: '0.8s', duration: '2.5s', color: '#ffd966' },
-  { top: '34%', left: '42%', size: 16, delay: '1.4s', duration: '2.3s', color: '#7cf4ff' },
-  { top: '42%', left: '91%', size: 20, delay: '0.2s', duration: '2.1s', color: '#ffe680' },
-  { top: '62%', left: '11%', size: 15, delay: '1.0s', duration: '2.7s', color: '#70f3ff' },
-  { top: '58%', left: '84%', size: 22, delay: '0.5s', duration: '2.2s', color: '#fff0a6' },
-  { top: '76%', left: '31%', size: 20, delay: '1.3s', duration: '2.4s', color: '#ffe066' },
-  { top: '88%', left: '56%', size: 17, delay: '0.7s', duration: '2.5s', color: '#ffffff' },
-  { top: '82%', left: '92%', size: 18, delay: '1.6s', duration: '2.3s', color: '#ffd447' },
-];
-
-const FLOATING_SPARKS: FloatingSparkConfig[] = [
-  { left: '4%', bottom: '8%', size: 5, delay: '0s', duration: '3.6s', color: '#ffd966' },
-  { left: '11%', bottom: '2%', size: 4, delay: '0.8s', duration: '4.1s', color: '#00f0ff' },
-  { left: '19%', bottom: '5%', size: 6, delay: '1.4s', duration: '3.4s', color: '#ffe680' },
-  { left: '28%', bottom: '1%', size: 4, delay: '0.3s', duration: '3.9s', color: '#ffffff' },
-  { left: '38%', bottom: '4%', size: 5, delay: '1.9s', duration: '3.7s', color: '#ffd447' },
-  { left: '49%', bottom: '2%', size: 4, delay: '0.6s', duration: '4.3s', color: '#5cf2ff' },
-  { left: '60%', bottom: '6%', size: 6, delay: '1.2s', duration: '3.5s', color: '#ffe066' },
-  { left: '70%', bottom: '1%', size: 4, delay: '2.1s', duration: '4.0s', color: '#ffd966' },
-  { left: '79%', bottom: '5%', size: 5, delay: '0.4s', duration: '3.8s', color: '#7cf4ff' },
-  { left: '87%', bottom: '3%', size: 6, delay: '1.7s', duration: '3.6s', color: '#fff0a6' },
-  { left: '94%', bottom: '9%', size: 4, delay: '0.9s', duration: '4.2s', color: '#ffd447' },
-  { left: '2%', bottom: '38%', size: 5, delay: '1.1s', duration: '3.5s', color: '#6bf0ff' },
-  { left: '97%', bottom: '42%', size: 5, delay: '0.5s', duration: '3.7s', color: '#ffe680' },
-  { left: '53%', bottom: '14%', size: 5, delay: '2.4s', duration: '3.2s', color: '#ffffff' },
-];
-
-const SparkleStar: React.FC<SparkleStarConfig> = ({ top, left, size, delay, duration, color }) => (
-  <svg
-    aria-hidden="true"
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="none"
-    className="welcome-sparkle-star pointer-events-none absolute -translate-x-1/2 -translate-y-1/2"
-    style={{
-      top,
-      left,
-      animationDelay: delay,
-      animationDuration: duration,
-      filter: `drop-shadow(0 0 8px ${color})`,
-    }}
-  >
-    <path
-      d="M12 0L14.3 9.7L24 12L14.3 14.3L12 24L9.7 14.3L0 12L9.7 9.7L12 0Z"
-      fill={color}
-    />
-  </svg>
-);
-
-export const WelcomeLivePopupModal: React.FC<WelcomeLivePopupModalProps> = ({ isOpen, onClose }) => {
-  const [imgError, setImgError] = useState(false);
+  useEffect(() => {
+    if (!isOpen) return;
+    setNowMs(Date.now());
+    const timer = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -104,113 +47,170 @@ export const WelcomeLivePopupModal: React.FC<WelcomeLivePopupModalProps> = ({ is
 
   if (!isOpen || typeof document === 'undefined') return null;
 
+  const isBeforeStart = nowMs < DOUBLE_BONUS_PROMO_START_MS;
+  const isDuringPromo = !isBeforeStart && nowMs <= DOUBLE_BONUS_PROMO_END_MS;
+  const countdownLabel = isBeforeStart
+    ? 'Offer Starts In'
+    : isDuringPromo
+    ? 'Offer Ends In'
+    : 'Offer Status';
+  const countdownValue = isBeforeStart
+    ? formatPromoCountdown(DOUBLE_BONUS_PROMO_START_MS - nowMs)
+    : isDuringPromo
+    ? formatPromoCountdown(DOUBLE_BONUS_PROMO_END_MS - nowMs)
+    : 'Ended';
+
+  const handleExploreOffer = () => {
+    onClose();
+    onViewOffer?.();
+  };
+
   return createPortal(
     <div
-      className="fixed inset-0 z-[9999] flex items-center justify-center p-4 sm:p-6 bg-[#020814]/82 backdrop-blur-md welcome-backdrop-fade"
+      className="fixed inset-0 z-[9999] flex items-center justify-center p-4 sm:p-6 bg-[#020814]/85 welcome-backdrop-fade"
       role="dialog"
       aria-modal="true"
-      aria-label="Welcome to SPIKE Family — We are LIVE"
+      aria-label="New Year Double Bonus Offer — 2X Milestone Rewards"
       onClick={onClose}
     >
-      {/* Floating celebration sparks across full viewport */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
-        {FLOATING_SPARKS.map((spark, idx) => (
-          <span
-            key={idx}
-            className="welcome-floating-spark absolute rounded-full"
-            style={{
-              left: spark.left,
-              bottom: spark.bottom,
-              width: `${spark.size}px`,
-              height: `${spark.size}px`,
-              backgroundColor: spark.color,
-              boxShadow: `0 0 10px 2px ${spark.color}`,
-              animationDelay: spark.delay,
-              animationDuration: spark.duration,
-            }}
-          />
-        ))}
-      </div>
-
-      {/* Aspect-locked popup container so artwork, glow, sparkles, and X button stay perfectly aligned on every laptop/desktop/mobile screen */}
       <div
-        className="relative w-[min(92vw,580px,calc(88vh*0.8003))] aspect-[1122/1402] shrink-0 welcome-popup-enter"
+        className="relative w-full max-w-[460px] max-h-[92vh] overflow-y-auto overflow-x-hidden rounded-2xl border-2 border-[#D4AF37]/80 bg-[#040e1a] shadow-[0_0_40px_rgba(212,175,55,0.32),0_0_70px_rgba(0,240,255,0.14)] welcome-popup-enter"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Outer animated golden-cyan sparkling aura */}
+        {/* Luxury New Year Background Artwork (no text, razor-sharp typography on top) */}
+        <img
+          src={newYearBonusBg}
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 w-full h-full object-cover opacity-90 select-none"
+          draggable={false}
+        />
+        {/* Readability scrim */}
         <div
           aria-hidden="true"
-          className="welcome-outer-halo pointer-events-none absolute -inset-2.5 rounded-[26px] bg-gradient-to-r from-[#d4af37]/65 via-[#00f0ff]/60 to-[#ffd966]/70 blur-xl"
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              'linear-gradient(180deg, rgba(4,14,26,0.25) 0%, rgba(4,14,26,0.72) 48%, rgba(3,10,18,0.88) 100%)',
+          }}
         />
 
-        {/* Framed Banner Container */}
-        <div className="relative w-full h-full overflow-hidden rounded-2xl border-2 border-[#f6c453]/90 bg-[#050d1c] shadow-[0_0_45px_rgba(246,196,83,0.45),0_0_85px_rgba(0,240,255,0.28)]">
-          {!imgError ? (
-            <img
-              src={POPUP_IMAGE_URL}
-              alt="SPIKE Christmas Offer is Live — Congratulations! We are Live with Attractive Bonuses! Stay Connected for More Updates & Special Offers."
-              referrerPolicy="no-referrer"
-              onError={() => setImgError(true)}
-              className="block w-full h-full object-cover select-none"
-              draggable={false}
-            />
-          ) : (
-            <div className="flex flex-col items-center justify-center w-full h-full px-8 py-12 text-center bg-gradient-to-br from-[#07152e] via-[#0a1c3b] to-[#040c1a]">
-              <h2 className="font-headline text-3xl sm:text-4xl font-extrabold text-[#ffd966] mb-2">
-                Congratulations!
-              </h2>
-              <p className="font-body text-base sm:text-lg text-white/90 mb-5">
-                You are now a part of the <span className="font-bold text-[#ffd966]">SPIKE Family!</span>
-              </p>
-              <div className="px-6 py-2.5 rounded-lg bg-gradient-to-r from-red-700 via-red-600 to-red-700 border border-white/40 text-white font-headline font-extrabold text-xl tracking-wide mb-3">
-                We are <span className="text-[#ffe066]">LIVE</span>
+        {/* Metallic Top & Bottom Hairline Accents */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-transparent via-[#fff0b3] to-transparent z-10"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-0 inset-x-0 h-[2px] bg-gradient-to-r from-transparent via-[#00F0FF]/70 to-transparent z-10"
+        />
+
+        {/* Corner Medallion Brackets */}
+        <div aria-hidden="true" className="pointer-events-none absolute top-2.5 left-2.5 w-3.5 h-3.5 border-t-2 border-l-2 border-[#f3d479]/85 rounded-tl-sm z-10" />
+        <div aria-hidden="true" className="pointer-events-none absolute top-2.5 right-2.5 w-3.5 h-3.5 border-t-2 border-r-2 border-[#f3d479]/85 rounded-tr-sm z-10" />
+        <div aria-hidden="true" className="pointer-events-none absolute bottom-2.5 left-2.5 w-3.5 h-3.5 border-b-2 border-l-2 border-[#00F0FF]/75 rounded-bl-sm z-10" />
+        <div aria-hidden="true" className="pointer-events-none absolute bottom-2.5 right-2.5 w-3.5 h-3.5 border-b-2 border-r-2 border-[#00F0FF]/75 rounded-br-sm z-10" />
+
+        {/* Close (X) Button */}
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close popup"
+          title="Close"
+          className="group absolute top-3.5 right-3.5 z-20 flex items-center justify-center w-9 h-9 rounded-full bg-[#061423]/90 hover:bg-[#1a1608] text-[#f6dc88] border border-[#D4AF37]/80 hover:border-[#fff3c4] shadow-[0_0_14px_rgba(212,175,55,0.45)] transition-transform duration-150 hover:scale-105 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f6dc88] cursor-pointer"
+        >
+          <X className="w-4 h-4 stroke-[2.6] transition-transform duration-150 group-hover:rotate-90" />
+        </button>
+
+        {/* Main Content */}
+        <div className="relative z-10 px-5 sm:px-7 pt-8 pb-6 text-center space-y-5">
+          {/* Emblem */}
+          <div className="mx-auto w-14 h-14 rounded-2xl bg-gradient-to-br from-[#D4AF37]/30 via-[#D4AF37]/15 to-[#040e1a] border border-[#f6dc88]/70 flex items-center justify-center shadow-[0_0_24px_rgba(212,175,55,0.3)]">
+            <span className="material-symbols-outlined text-[30px] text-[#f7da7c]">workspace_premium</span>
+          </div>
+
+          {/* Luxury Header */}
+          <div className="space-y-1.5">
+            <div className="text-[10px] sm:text-[11px] font-headline font-semibold uppercase tracking-[0.26em] text-[#f3d479]">
+              New Year 2027 &nbsp;·&nbsp; 1 Jan – 30 Jan IST
+            </div>
+            <h2 className="text-[28px] sm:text-[34px] font-luxury font-extrabold tracking-[0.04em] leading-tight bg-gradient-to-r from-[#fff8de] via-[#e6c151] to-[#f7da7c] bg-clip-text text-transparent">
+              2X Double Bonus
+            </h2>
+            <p className="text-xs sm:text-[13px] font-body font-medium tracking-[0.04em] text-[#a9d0ef]">
+              Limited Time Milestone Offer &nbsp;·&nbsp; New Jan-1+ Joinings Only
+            </p>
+          </div>
+
+          {/* Level 1 & Level 2 Reward Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left">
+            <div className="rounded-xl bg-[#051525]/92 border border-[#00F0FF]/45 p-3.5 space-y-1.5 shadow-[inset_0_1px_0_rgba(0,240,255,0.18)]">
+              <div className="text-[10px] font-headline font-bold uppercase tracking-[0.2em] text-[#6cefff]">
+                Level 1 Bonus
               </div>
-              <p className="font-headline text-lg font-bold text-[#ffe066] mb-4">
-                with Instant Bonus
-              </p>
-              <p className="font-body text-sm text-slate-200">
-                Stay Connected For More Updates..
+              <div className="flex items-baseline gap-2">
+                <span className="text-xs font-headline text-slate-500 line-through tabular-nums">$20</span>
+                <span className="text-2xl font-luxury font-bold tracking-[0.03em] bg-gradient-to-b from-[#fff3c4] via-[#e2be53] to-[#c99b26] bg-clip-text text-transparent tabular-nums leading-none">
+                  $40
+                </span>
+                <span className="text-[10px] font-headline font-semibold uppercase tracking-[0.14em] text-[#9fb3c8]">
+                  USDT
+                </span>
+              </div>
+              <p className="text-[11.5px] leading-snug text-slate-300 font-body">
+                10 active direct joinings within <span className="text-white font-semibold">72 hours</span> of activation.
               </p>
             </div>
-          )}
 
-          {/* Shimmering diagonal light sheen sweep */}
-          <div
-            aria-hidden="true"
-            className="welcome-sheen-layer pointer-events-none absolute inset-0 overflow-hidden"
-          >
-            <div className="welcome-sheen-beam absolute -inset-y-1/2 -left-1/3 w-1/3 bg-gradient-to-r from-transparent via-white/30 to-transparent skew-x-[-22deg]" />
+            <div className="rounded-xl bg-[#051525]/92 border border-[#D4AF37]/50 p-3.5 space-y-1.5 shadow-[inset_0_1px_0_rgba(212,175,55,0.22)]">
+              <div className="text-[10px] font-headline font-bold uppercase tracking-[0.2em] text-[#f3d479]">
+                Level 2 Bonus
+              </div>
+              <div className="flex items-baseline gap-2">
+                <span className="text-xs font-headline text-slate-500 line-through tabular-nums">$200</span>
+                <span className="text-2xl font-luxury font-bold tracking-[0.03em] bg-gradient-to-b from-[#fff3c4] via-[#e2be53] to-[#c99b26] bg-clip-text text-transparent tabular-nums leading-none">
+                  $400
+                </span>
+                <span className="text-[10px] font-headline font-semibold uppercase tracking-[0.14em] text-[#9fb3c8]">
+                  USDT
+                </span>
+              </div>
+              <p className="text-[11.5px] leading-snug text-slate-300 font-body">
+                100 active Level 2 team partners by <span className="text-white font-semibold">30 Jan 2027 IST</span>.
+              </p>
+            </div>
           </div>
 
-          {/* Twinkling 4-point sparkle stars across the banner */}
-          <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-            {SPARKLE_STARS.map((star, idx) => (
-              <SparkleStar key={idx} {...star} />
-            ))}
+          {/* Live Countdown Plaque */}
+          <div className="rounded-xl bg-[#030d18]/92 border border-[#00F0FF]/40 px-4 py-2.5 flex items-center justify-between gap-3">
+            <span className="text-[10px] sm:text-[11px] font-headline font-semibold uppercase tracking-[0.2em] text-slate-300">
+              {countdownLabel}
+            </span>
+            <span className="text-base sm:text-lg font-headline font-bold tracking-[0.06em] text-[#00F0FF] tabular-nums">
+              {countdownValue}
+            </span>
           </div>
 
-          {/* Interactive Cut / Cross (X) Button aligned right over the banner's top-right corner */}
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close popup"
-            title="Close"
-            className="group absolute top-[2%] right-[1.7%] z-20 flex items-center justify-center min-w-[38px] min-h-[38px] w-[6.8%] aspect-square rounded-full bg-[#090d14]/95 hover:bg-[#1e1504] text-white border-2 border-[#f6c453] hover:border-[#fff0a6] shadow-[0_0_18px_rgba(246,196,83,0.85)] hover:shadow-[0_0_26px_rgba(255,224,102,1)] transition-transform duration-150 hover:scale-110 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffe066] cursor-pointer"
-          >
-            <X className="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.8] transition-transform duration-150 group-hover:rotate-90" />
-          </button>
-        </div>
-
-        {/* Sparkling starburst particles peeking just around outer top/bottom frame corners */}
-        <div aria-hidden="true" className="pointer-events-none absolute -top-3 -left-3">
-          <SparkleStar top="50%" left="50%" size={28} delay="0.2s" duration="2.1s" color="#ffe066" />
-        </div>
-        <div aria-hidden="true" className="pointer-events-none absolute -bottom-3 -right-3">
-          <SparkleStar top="50%" left="50%" size={28} delay="0.9s" duration="2.3s" color="#6bf0ff" />
+          {/* Actions */}
+          <div className="space-y-2 pt-0.5">
+            <button
+              type="button"
+              onClick={handleExploreOffer}
+              className="w-full py-3 rounded-xl font-headline font-bold text-sm uppercase tracking-[0.12em] text-[#051220] bg-gradient-to-r from-[#d4af37] via-[#f7dc82] to-[#d4af37] hover:brightness-110 active:scale-[0.99] transition-all shadow-[0_0_24px_rgba(212,175,55,0.35)] cursor-pointer"
+            >
+              View Offer &amp; Start Building
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="w-full py-1.5 text-xs font-headline font-medium tracking-[0.08em] text-slate-400 hover:text-slate-200 transition-colors cursor-pointer"
+            >
+              Continue to Dashboard
+            </button>
+          </div>
         </div>
       </div>
     </div>,
     document.body
   );
 };
-

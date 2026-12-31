@@ -1,3 +1,5 @@
+import type { DoubleBonusStatus } from './utils/doubleBonusPromo';
+
 export type TabType = 'home' | 'dashboard' | 'mining-nodes' | 'referrals' | 'withdraw-history' | 'why-spike' | 'roadmap' | 'admin' | 'swap' | 'ai-gateway';
 
 export interface AdminMetrics {
@@ -87,6 +89,7 @@ export interface AdminSettings {
   pancakePairAddress?: string;
   testnetFastCycleEnabled?: boolean;
   christmasThemeEnabled?: boolean;
+  doubleBonusPromoEnabled?: boolean;
   maintenanceMode: boolean;
   maintenanceMessage?: string;
   stratumPoolUrl: string;
@@ -190,6 +193,7 @@ export interface ReferralStatsData {
   referredBy?: string | null;
   referralCode?: string;
   hashrateInfo?: HashrateLevelInfo;
+  doubleBonusStatus?: DoubleBonusStatus;
 }
 
 export interface ReferralTier {
