@@ -903,28 +903,54 @@ export const GoldenHawkMiningSection: React.FC<GoldenHawkMiningSectionProps> = (
           (Separate box; "Live 3D Medallion Hashrate Core" badge removed)
          ============================================================ */}
       <section
-        className={`relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#081829] via-[#0d2238] to-[#071626] border-2 px-6 sm:px-10 py-6 sm:py-8 transition-all flex flex-col items-center justify-center text-center gap-3 ${
-          christmasThemeEnabled
-            ? CHRISTMAS_SNOW_CARD_CLASS
-            : 'border-[#D4AF37]/65 shadow-[0_0_40px_rgba(212,175,55,0.28)] animate-box-glow-gold'
-        }`}
+        className="relative overflow-hidden rounded-3xl border-2 border-[#D4AF37]/75 bg-[#12061c] min-h-[225px] sm:min-h-[260px] md:min-h-[285px] flex flex-col items-center justify-end text-center px-4 sm:px-8 pt-28 sm:pt-36 md:pt-40 pb-5 sm:pb-6 shadow-[0_0_40px_rgba(212,175,55,0.28)] transition-all"
       >
-        <ChristmasCardBackdrop enabled={christmasThemeEnabled} index={0} objectPosition="object-[50%_25%]" />
-        {!christmasThemeEnabled && (
-          <>
-            <div className="absolute inset-0 pointer-events-none" style={{ background: 'radial-gradient(ellipse at top, rgba(212,175,55,0.18) 0%, transparent 70%)' }} />
-            <div className="absolute -left-24 -top-24 w-64 h-64 rounded-full pointer-events-none" style={{ background: 'radial-gradient(circle, rgba(212,175,55,0.18) 0%, transparent 68%)' }} />
-            <div className="absolute -right-24 -bottom-24 w-64 h-64 rounded-full pointer-events-none" style={{ background: 'radial-gradient(circle, rgba(0,240,255,0.14) 0%, transparent 68%)' }} />
-          </>
-        )}
+        {/* User-provided Happy New Year 2027 Background Artwork */}
+        <img
+          src="/assets/aistudio/c9e42799cd500f34e90c4f8fc88cf0d2_2c2ffa7a.jpg"
+          alt="Happy New Year 2027"
+          className="pointer-events-none select-none absolute inset-0 w-full h-full object-cover object-[50%_38%] sm:object-[50%_42%]"
+          draggable={false}
+        />
 
-        <h2 className="relative z-10 text-xl sm:text-2xl md:text-3xl lg:text-4xl font-extrabold font-headline tracking-tight text-white select-none">
-          <span className="animate-shining-text">Welcome to The Spike Apex Mining Medallion</span>
-        </h2>
+        {/* Balanced atmospheric vignette scrim so 2027 sparkles stay vivid while edges blend into SPIKE dark theme */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              'linear-gradient(180deg, rgba(5,14,28,0.24) 0%, rgba(12,6,26,0.12) 38%, rgba(5,14,28,0.72) 74%, rgba(4,12,24,0.92) 100%)',
+          }}
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              'radial-gradient(ellipse 90% 80% at 50% 36%, transparent 45%, rgba(5,14,28,0.58) 100%)',
+          }}
+        />
 
-        <p className={`relative z-10 text-xs sm:text-sm max-w-xl leading-relaxed ${christmasThemeEnabled ? 'text-white' : 'text-[#94a3b8]'}`}>
-          Multi-dimensional orbital validator matrix with 3D rotation physics running at 10X Turbo speed.
-        </p>
+        {/* Metallic gold top & bottom hairline accents */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-transparent via-[#f7dc82] to-transparent z-10"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-0 inset-x-0 h-[2px] bg-gradient-to-r from-transparent via-[#00F0FF]/70 to-transparent z-10"
+        />
+
+        {/* Crisp readable title & subtitle plaque anchored cleanly below the 2027 centerpiece */}
+        <div className="relative z-10 w-full max-w-2xl rounded-2xl bg-[#051020]/78 border border-[#D4AF37]/45 px-4 sm:px-7 py-3 sm:py-3.5 shadow-[0_10px_28px_rgba(0,0,0,0.45)] space-y-1">
+          <h2 className="text-lg sm:text-2xl md:text-[26px] lg:text-3xl font-extrabold font-headline tracking-tight text-white select-none leading-snug">
+            <span className="animate-shining-text">Welcome to The Spike Apex Mining Medallion</span>
+          </h2>
+
+          <p className="text-[11px] sm:text-xs md:text-[13px] max-w-xl mx-auto leading-relaxed text-[#dbe8f8] font-body">
+            Multi-dimensional orbital validator matrix with 3D rotation physics running at 10X Turbo speed.
+          </p>
+        </div>
       </section>
 
       {renderNexusConnector()}
