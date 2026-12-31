@@ -936,7 +936,7 @@ export const GoldenHawkMiningSection: React.FC<GoldenHawkMiningSectionProps> = (
            radar wave, glowing satellite beacons & 3 orbiting SPIKE coins)
          ============================================================ */}
       <section
-        className={`relative overflow-hidden rounded-3xl bg-gradient-to-b from-[#091a2e] via-[#051322] to-[#030b14] border-2 px-4 sm:px-8 py-5 sm:py-6 transition-all ${
+        className={`relative overflow-hidden rounded-3xl bg-gradient-to-b from-[#091a2e] via-[#051322] to-[#030b14] border-2 px-4 sm:px-8 py-9 sm:py-11 transition-all ${
           christmasThemeEnabled
             ? CHRISTMAS_SNOW_CARD_CLASS
             : 'border-[#00F0FF]/55 shadow-[0_0_50px_rgba(0,240,255,0.22)] animate-box-glow-cyan'
@@ -958,8 +958,75 @@ export const GoldenHawkMiningSection: React.FC<GoldenHawkMiningSectionProps> = (
         )}
 
         {/* Compact Centered Electric-Blue Nexus Stage */}
-        <div className="relative z-10 flex flex-col items-center justify-center select-none gap-4">
-          <div className="relative w-56 h-56 sm:w-64 sm:h-64 md:w-72 md:h-72 flex items-center justify-center">
+        <div className="relative z-10 flex flex-col items-center justify-center select-none gap-6 sm:gap-7">
+          <div className="relative w-56 h-56 sm:w-64 sm:h-64 md:w-72 md:h-72 my-2 sm:my-3 flex items-center justify-center">
+            {/* Rotating Curved Engraved Gold Ring — Happy New Year 2027 */}
+            <svg
+              viewBox="0 0 320 320"
+              aria-hidden="true"
+              className="absolute -inset-7 sm:-inset-8 md:-inset-9 w-[calc(100%+3.5rem)] h-[calc(100%+3.5rem)] sm:w-[calc(100%+4rem)] sm:h-[calc(100%+4rem)] md:w-[calc(100%+4.5rem)] md:h-[calc(100%+4.5rem)] pointer-events-none select-none will-change-transform animate-[spin_34s_linear_infinite]"
+            >
+              <defs>
+                <path
+                  id="spike-ny2027-ring-path"
+                  d="M 160,160 m -144,0 a 144,144 0 1,1 288,0 a 144,144 0 1,1 -288,0"
+                />
+                <linearGradient id="spike-ny2027-gold-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#fff7d6" />
+                  <stop offset="45%" stopColor="#e5be53" />
+                  <stop offset="75%" stopColor="#d4af37" />
+                  <stop offset="100%" stopColor="#f8df8c" />
+                </linearGradient>
+              </defs>
+              {/* Subtle metallic bezel guide rings */}
+              <circle cx="160" cy="160" r="154" fill="none" stroke="#D4AF37" strokeOpacity="0.28" strokeWidth="1" />
+              <circle cx="160" cy="160" r="134" fill="none" stroke="#00F0FF" strokeOpacity="0.2" strokeWidth="0.9" strokeDasharray="3 5" />
+              <text
+                fontFamily="'Cinzel', 'Outfit', serif"
+                fontSize="13.5"
+                fontWeight="700"
+                letterSpacing="2.6"
+                fill="url(#spike-ny2027-gold-grad)"
+                dominantBaseline="middle"
+              >
+                <textPath href="#spike-ny2027-ring-path" startOffset="25%" textAnchor="middle">
+                  HAPPY NEW YEAR 2027
+                </textPath>
+              </text>
+              <text
+                fontFamily="'Cinzel', 'Outfit', serif"
+                fontSize="13.5"
+                fontWeight="700"
+                letterSpacing="2.6"
+                fill="url(#spike-ny2027-gold-grad)"
+                dominantBaseline="middle"
+              >
+                <textPath href="#spike-ny2027-ring-path" startOffset="75%" textAnchor="middle">
+                  HAPPY NEW YEAR 2027
+                </textPath>
+              </text>
+              <text
+                x="16"
+                y="160"
+                fontSize="14"
+                fill="#00F0FF"
+                textAnchor="middle"
+                dominantBaseline="central"
+              >
+                ✦
+              </text>
+              <text
+                x="304"
+                y="160"
+                fontSize="14"
+                fill="#00F0FF"
+                textAnchor="middle"
+                dominantBaseline="central"
+              >
+                ✦
+              </text>
+            </svg>
+
             {/* Glowing Orbital Ring 1 with Cyan Satellite Beacon (Roadmap Style) */}
             <div
               className={`absolute inset-1 rounded-full border border-[#00F0FF]/30 pointer-events-none flex items-start justify-center will-change-transform ${
