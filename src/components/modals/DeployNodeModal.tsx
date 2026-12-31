@@ -170,8 +170,8 @@ export const DeployNodeModal: React.FC<DeployNodeModalProps> = ({
       algorithm: 'BSC Sha-256 (Stratum+ssl)',
       logs: [
         `[${new Date().toLocaleTimeString()}] Web3 Smart Contract Call executed: 10.00 USDT paid`,
-        `[${new Date().toLocaleTimeString()}] Credited to Official Treasury: ${treasuryWallet.slice(0, 10)}...${treasuryWallet.slice(-6)}`,
-        `[${new Date().toLocaleTimeString()}] BSC Tx Hash: ${generatedTxHash.slice(0, 12)}...${generatedTxHash.slice(-8)} (Block Confirmed)`,
+        `[${new Date().toLocaleTimeString()}] Credited to Official Protocol Treasury Vault`,
+        `[${new Date().toLocaleTimeString()}] Status: Confirmed on BNB Smart Chain`,
         `[${new Date().toLocaleTimeString()}] Provisioned Falcon Titan 100 VH/s rig · Connected to Stratum pool port 3333`,
         `[${new Date().toLocaleTimeString()}] Daily yield target locked at +0.01667 SPK/day (1 SPK in 60 Days)`,
       ],
@@ -356,16 +356,12 @@ export const DeployNodeModal: React.FC<DeployNodeModalProps> = ({
               </div>
               <div className="space-y-1 text-[#c6c6cc] text-[10px]">
                 <div className="flex items-center justify-between">
-                  <span className="text-[#94a3b8]">Contract:</span>
-                  <span className="text-white truncate max-w-[210px]" title={usdtContractBsc}>
-                    BSC USDT ({usdtContractBsc.slice(0, 6)}...{usdtContractBsc.slice(-4)})
-                  </span>
+                  <span className="text-[#94a3b8]">Network:</span>
+                  <span className="text-white">BNB Smart Chain (BEP-20)</span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-[#94a3b8]">Treasury Credit:</span>
-                  <span className="text-[#D4AF37] font-bold truncate max-w-[210px]" title={treasuryWallet}>
-                    {treasuryWallet.slice(0, 6)}...{treasuryWallet.slice(-4)} (+10.00 USDT)
-                  </span>
+                  <span className="text-[#94a3b8]">Destination:</span>
+                  <span className="text-[#D4AF37] font-bold">Official Protocol Treasury (+10.00 USDT)</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-[#94a3b8]">Gas Network Fee:</span>
@@ -386,7 +382,7 @@ export const DeployNodeModal: React.FC<DeployNodeModalProps> = ({
                   </span>
                 </div>
                 <p className="text-[10px] text-[#94a3b8] font-mono">
-                  Smart Contract call in progress. 10 USDT is transferring from your Web3 wallet to Official Protocol Treasury ({treasuryWallet.slice(0, 6)}...{treasuryWallet.slice(-4)}).
+                  Transaction in progress. 10 USDT is transferring from your Web3 wallet to Official Protocol Treasury.
                 </p>
               </div>
             )}

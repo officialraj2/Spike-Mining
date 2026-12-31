@@ -599,7 +599,7 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
         <span>00:00</span>
         <div className="flex items-center gap-1.5 text-white font-bold">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-          <span>Live AMM Feed · Router {`${routerAddress.substring(0, 6)}...${routerAddress.substring(routerAddress.length - 4)}`}</span>
+          <span>Live AMM Feed · BNB Smart Chain</span>
         </div>
       </div>
     </div>

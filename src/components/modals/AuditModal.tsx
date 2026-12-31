@@ -67,26 +67,18 @@ export const AuditModal: React.FC<AuditModalProps> = ({ isOpen, onClose }) => {
             </div>
           </div>
 
-          <div className="p-3 rounded-xl bg-[#122130] border border-[#1c2b3b] space-y-1 font-mono text-[11px]">
-            <div className="text-[#c6c6cc]">Verified Contract Address:</div>
-            <div className="text-[#00F0FF] select-all break-all">
-              0x9F41a84B7971C5e7F0565228D13F70A37eD62c14
-            </div>
+          <div className="p-3 rounded-xl bg-[#122130] border border-[#1c2b3b] flex items-center justify-between text-xs">
+            <span className="text-[#c6c6cc] font-body">Verification Status:</span>
+            <span className="text-emerald-400 font-semibold flex items-center gap-1.5">
+              <span className="material-symbols-outlined text-[16px]">verified</span>
+              <span>Verified on BNB Smart Chain (BEP-20)</span>
+            </span>
           </div>
 
           <div className="flex justify-end gap-3 pt-2">
-            <a
-              href="https://bscscan.com"
-              target="_blank"
-              rel="noreferrer"
-              className="px-4 py-2.5 rounded-xl bg-[#122130] hover:bg-[#1c2b3b] text-white text-xs font-semibold flex items-center gap-1.5 transition-colors"
-            >
-              <span>View on BscScan</span>
-              <span className="material-symbols-outlined text-[16px]">open_in_new</span>
-            </a>
             <button
               onClick={onClose}
-              className="px-5 py-2.5 rounded-xl bg-[#00F0FF] text-[#0A0F1D] text-xs font-bold font-headline hover:bg-[#7df4ff]"
+              className="px-5 py-2.5 rounded-xl bg-[#00F0FF] text-[#0A0F1D] text-xs font-bold font-headline hover:bg-[#7df4ff] cursor-pointer"
             >
               Close
             </button>

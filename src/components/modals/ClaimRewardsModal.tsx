@@ -80,8 +80,8 @@ export const ClaimRewardsModal: React.FC<ClaimRewardsModalProps> = ({
 
             <div className="space-y-2 text-xs">
               <div className="flex justify-between p-2.5 rounded-lg bg-[#122130]">
-                <span className="text-[#c6c6cc]">Destination Address:</span>
-                <span className="text-white font-mono truncate max-w-[180px]">{walletAddress}</span>
+                <span className="text-[#c6c6cc]">Destination:</span>
+                <span className="text-emerald-400 font-semibold font-body">Connected BEP-20 Wallet</span>
               </div>
               <div className="flex justify-between p-2.5 rounded-lg bg-[#122130]">
                 <span className="text-[#c6c6cc]">Network / Standard:</span>

@@ -14,6 +14,63 @@ interface WelcomeLivePopupModalProps {
   onViewOffer?: () => void;
 }
 
+interface SparkleStarConfig {
+  top: string;
+  left: string;
+  size: number;
+  delay: string;
+  duration: string;
+  color: string;
+}
+
+const POPUP_SPARKLE_STARS: SparkleStarConfig[] = [
+  { top: '7%', left: '14%', size: 18, delay: '0s', duration: '2.1s', color: '#fff4c2' },
+  { top: '12%', left: '36%', size: 12, delay: '0.7s', duration: '2.5s', color: '#6bf0ff' },
+  { top: '8%', left: '65%', size: 14, delay: '0.3s', duration: '2.3s', color: '#ffe066' },
+  { top: '17%', left: '84%', size: 16, delay: '1.1s', duration: '2.2s', color: '#ffffff' },
+  { top: '28%', left: '8%', size: 14, delay: '0.5s', duration: '2.4s', color: '#ffd966' },
+  { top: '31%', left: '92%', size: 15, delay: '0.9s', duration: '2.0s', color: '#7cf4ff' },
+  { top: '69%', left: '5%', size: 12, delay: '1.3s', duration: '2.6s', color: '#ffe680' },
+  { top: '71%', left: '94%', size: 13, delay: '0.4s', duration: '2.3s', color: '#fff0a6' },
+  { top: '91%', left: '12%', size: 12, delay: '0.8s', duration: '2.5s', color: '#6bf0ff' },
+  { top: '93%', left: '88%', size: 13, delay: '1.4s', duration: '2.2s', color: '#ffd447' },
+];
+
+const BACKDROP_SPARKS = [
+  { left: '6%', bottom: '6%', size: 5, delay: '0s', duration: '3.8s', color: '#ffd966' },
+  { left: '15%', bottom: '2%', size: 4, delay: '0.9s', duration: '4.2s', color: '#00f0ff' },
+  { left: '25%', bottom: '8%', size: 5, delay: '1.5s', duration: '3.5s', color: '#fff0a6' },
+  { left: '38%', bottom: '3%', size: 4, delay: '0.4s', duration: '4.0s', color: '#ffd447' },
+  { left: '54%', bottom: '5%', size: 5, delay: '1.1s', duration: '3.6s', color: '#7cf4ff' },
+  { left: '68%', bottom: '2%', size: 4, delay: '1.8s', duration: '4.3s', color: '#ffe680' },
+  { left: '81%', bottom: '7%', size: 5, delay: '0.6s', duration: '3.7s', color: '#ffffff' },
+  { left: '91%', bottom: '4%', size: 4, delay: '1.3s', duration: '4.1s', color: '#ffd966' },
+  { left: '4%', bottom: '38%', size: 4, delay: '0.7s', duration: '3.9s', color: '#6bf0ff' },
+  { left: '95%', bottom: '44%', size: 5, delay: '1.6s', duration: '3.6s', color: '#ffe066' },
+];
+
+const SparkleStar: React.FC<SparkleStarConfig> = ({ top, left, size, delay, duration, color }) => (
+  <svg
+    aria-hidden="true"
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    className="welcome-sparkle-star pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 will-change-transform"
+    style={{
+      top,
+      left,
+      animationDelay: delay,
+      animationDuration: duration,
+    }}
+  >
+    <path
+      d="M12 0L14.3 9.7L24 12L14.3 14.3L12 24L9.7 14.3L0 12L9.7 9.7L12 0Z"
+      fill={color}
+    />
+  </svg>
+);
+
 type AudioCtxConstructor = typeof AudioContext;
 
 function createAudioContext(): AudioContext | null {
@@ -32,55 +89,189 @@ function createAudioContext(): AudioContext | null {
 }
 
 /**
- * Synthesizes a silky, golden major-9th celebration chime using pure Web Audio API
- * (0 KB download, instant playback, smooth on Android).
+ * Synthesizes a joyful Diwali / New Year celebration soundscape using pure Web Audio API:
+ * - Rising rocket whistles + deep punchy firework booms
+ * - Crisp crackling spark showers
+ * - Warm stereo-layered crowd clapping / applause
+ * - Subtle golden celebration sparkle chime accent
+ * (0 KB download, instant playback, cuts off immediately when popup X is clicked.)
  */
 function playLuxuryNewYearChime(ctx: AudioContext): void {
   const now = ctx.currentTime + 0.02;
+  const totalDuration = 3.85;
+
+  // Dynamics compressor + master gain so fireworks & claps stay punchy and clean on phone speakers
+  const compressor = ctx.createDynamicsCompressor();
+  compressor.threshold.setValueAtTime(-16, now);
+  compressor.knee.setValueAtTime(18, now);
+  compressor.ratio.setValueAtTime(6, now);
+  compressor.attack.setValueAtTime(0.005, now);
+  compressor.release.setValueAtTime(0.16, now);
+
   const master = ctx.createGain();
   master.gain.setValueAtTime(0.0001, now);
-  master.gain.exponentialRampToValueAtTime(0.22, now + 0.04);
-  master.gain.exponentialRampToValueAtTime(0.0001, now + 2.35);
+  master.gain.linearRampToValueAtTime(0.42, now + 0.05);
+  master.gain.setValueAtTime(0.42, now + totalDuration - 0.75);
+  master.gain.exponentialRampToValueAtTime(0.0001, now + totalDuration);
+
+  compressor.connect(master);
   master.connect(ctx.destination);
 
-  // Shimmering Cmaj9 bell arpeggio with high champagne sparkle
-  const notes = [
-    { freq: 523.25, offset: 0.0, dur: 1.45, gain: 0.34 },   // C5
-    { freq: 659.25, offset: 0.09, dur: 1.45, gain: 0.30 },  // E5
-    { freq: 783.99, offset: 0.18, dur: 1.55, gain: 0.28 },  // G5
-    { freq: 987.77, offset: 0.28, dur: 1.65, gain: 0.24 },  // B5
-    { freq: 1174.66, offset: 0.39, dur: 1.85, gain: 0.22 }, // D6
-    { freq: 1567.98, offset: 0.52, dur: 1.75, gain: 0.14 }, // G6 sparkle
+  // Reusable white-noise buffer (1.5s)
+  const noiseLen = Math.floor(ctx.sampleRate * 1.5);
+  const noiseBuffer = ctx.createBuffer(1, noiseLen, ctx.sampleRate);
+  const noiseData = noiseBuffer.getChannelData(0);
+  for (let i = 0; i < noiseLen; i++) {
+    noiseData[i] = Math.random() * 2 - 1;
+  }
+
+  const connectPanned = (node: AudioNode, panVal: number) => {
+    if (typeof ctx.createStereoPanner === 'function') {
+      const panner = ctx.createStereoPanner();
+      panner.pan.setValueAtTime(Math.max(-1, Math.min(1, panVal)), now);
+      node.connect(panner);
+      panner.connect(compressor);
+    } else {
+      node.connect(compressor);
+    }
+  };
+
+  // Helper: single firework rocket whistle -> boom -> crackling spark shower
+  const triggerFirework = (startOffset: number, pan: number, scale: number) => {
+    const whistleStart = now + startOffset;
+    const boomTime = whistleStart + 0.24;
+
+    // 1) Quick rocket whoosh/whistle
+    const wSrc = ctx.createBufferSource();
+    wSrc.buffer = noiseBuffer;
+    const wFilter = ctx.createBiquadFilter();
+    wFilter.type = 'bandpass';
+    wFilter.frequency.setValueAtTime(900, whistleStart);
+    wFilter.frequency.exponentialRampToValueAtTime(2800, boomTime);
+    wFilter.Q.setValueAtTime(4.5, whistleStart);
+    const wGain = ctx.createGain();
+    wGain.gain.setValueAtTime(0.0001, whistleStart);
+    wGain.gain.linearRampToValueAtTime(0.09 * scale, whistleStart + 0.08);
+    wGain.gain.exponentialRampToValueAtTime(0.0001, boomTime);
+    wSrc.connect(wFilter);
+    wFilter.connect(wGain);
+    connectPanned(wGain, pan * 0.6);
+    wSrc.start(whistleStart);
+    wSrc.stop(boomTime + 0.03);
+
+    // 2) Low punchy firework boom (sub sine drop + low-pass noise blast)
+    const sub = ctx.createOscillator();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(145 * (0.9 + Math.random() * 0.2), boomTime);
+    sub.frequency.exponentialRampToValueAtTime(34, boomTime + 0.42);
+    const subGain = ctx.createGain();
+    subGain.gain.setValueAtTime(0.55 * scale, boomTime);
+    subGain.gain.exponentialRampToValueAtTime(0.0001, boomTime + 0.48);
+    sub.connect(subGain);
+    connectPanned(subGain, pan);
+    sub.start(boomTime);
+    sub.stop(boomTime + 0.52);
+
+    const blast = ctx.createBufferSource();
+    blast.buffer = noiseBuffer;
+    const bFilter = ctx.createBiquadFilter();
+    bFilter.type = 'lowpass';
+    bFilter.frequency.setValueAtTime(1900, boomTime);
+    bFilter.frequency.exponentialRampToValueAtTime(180, boomTime + 0.65);
+    const bGain = ctx.createGain();
+    bGain.gain.setValueAtTime(0.62 * scale, boomTime);
+    bGain.gain.exponentialRampToValueAtTime(0.0001, boomTime + 0.72);
+    blast.connect(bFilter);
+    bFilter.connect(bGain);
+    connectPanned(bGain, pan);
+    blast.start(boomTime);
+    blast.stop(boomTime + 0.76);
+
+    // 3) Diwali crackling spark shower ("chat-chat-chat")
+    const crackleCount = Math.floor(14 * scale);
+    for (let i = 0; i < crackleCount; i++) {
+      const cTime = boomTime + 0.08 + Math.pow(Math.random(), 0.85) * 0.78;
+      const cDur = 0.015 + Math.random() * 0.028;
+      const cSrc = ctx.createBufferSource();
+      cSrc.buffer = noiseBuffer;
+      const cFilter = ctx.createBiquadFilter();
+      cFilter.type = 'bandpass';
+      cFilter.frequency.setValueAtTime(2200 + Math.random() * 3400, cTime);
+      cFilter.Q.setValueAtTime(2.6, cTime);
+      const cGain = ctx.createGain();
+      const peak = (0.14 + Math.random() * 0.16) * scale;
+      cGain.gain.setValueAtTime(peak, cTime);
+      cGain.gain.exponentialRampToValueAtTime(0.0001, cTime + cDur);
+      cSrc.connect(cFilter);
+      cFilter.connect(cGain);
+      connectPanned(cGain, Math.max(-0.95, Math.min(0.95, pan + (Math.random() - 0.5) * 0.85)));
+      cSrc.start(cTime, Math.random() * 0.5);
+      cSrc.stop(cTime + cDur + 0.02);
+    }
+  };
+
+  // Trigger 3 joyful staggered Diwali fireworks
+  triggerFirework(0.02, -0.35, 1.0);
+  triggerFirework(0.72, 0.38, 1.08);
+  triggerFirework(1.48, -0.1, 1.15);
+
+  // Warm Crowd Clapping / Applause (overlapping crisp hand-claps across stereo field)
+  const clapStart = now + 0.32;
+  const clapEnd = now + 3.25;
+  const clapTotal = 78;
+  for (let i = 0; i < clapTotal; i++) {
+    const progress = i / clapTotal;
+    const t = clapStart + progress * (clapEnd - clapStart) + (Math.random() - 0.5) * 0.045;
+    if (t < clapStart) continue;
+
+    // Swell applause up joyfully, hold through peak, then gently fade out
+    const env =
+      progress < 0.2
+        ? progress / 0.2
+        : progress > 0.72
+        ? Math.max(0.08, (1 - progress) / 0.28)
+        : 1.0;
+
+    const clapDur = 0.022 + Math.random() * 0.032;
+    const clapSrc = ctx.createBufferSource();
+    clapSrc.buffer = noiseBuffer;
+    const clapFilter = ctx.createBiquadFilter();
+    clapFilter.type = 'bandpass';
+    clapFilter.frequency.setValueAtTime(950 + Math.random() * 1450, t);
+    clapFilter.Q.setValueAtTime(1.4 + Math.random() * 1.1, t);
+
+    const clapGain = ctx.createGain();
+    clapGain.gain.setValueAtTime(0.0001, t);
+    clapGain.gain.linearRampToValueAtTime((0.12 + Math.random() * 0.14) * env, t + 0.003);
+    clapGain.gain.exponentialRampToValueAtTime(0.0001, t + clapDur);
+
+    clapSrc.connect(clapFilter);
+    clapFilter.connect(clapGain);
+    connectPanned(clapGain, (Math.random() * 2 - 1) * 0.85);
+    clapSrc.start(t, Math.random() * 0.7);
+    clapSrc.stop(t + clapDur + 0.02);
+  }
+
+  // Cheerful bright celebration shimmer chime right with the opening bursts
+  const chimeNotes = [
+    { freq: 523.25, offset: 0.26, dur: 0.95, gain: 0.12 },
+    { freq: 659.25, offset: 0.36, dur: 0.95, gain: 0.11 },
+    { freq: 783.99, offset: 0.46, dur: 1.05, gain: 0.10 },
+    { freq: 1046.5, offset: 0.58, dur: 1.25, gain: 0.09 },
   ];
-
-  for (const n of notes) {
+  for (const n of chimeNotes) {
     const start = now + n.offset;
-
-    // Warm bell fundamental
     const osc = ctx.createOscillator();
-    const noteGain = ctx.createGain();
     osc.type = 'sine';
     osc.frequency.setValueAtTime(n.freq, start);
-    noteGain.gain.setValueAtTime(0.0001, start);
-    noteGain.gain.exponentialRampToValueAtTime(n.gain, start + 0.018);
-    noteGain.gain.exponentialRampToValueAtTime(0.0001, start + n.dur);
-    osc.connect(noteGain);
-    noteGain.connect(master);
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(0.0001, start);
+    ng.gain.exponentialRampToValueAtTime(n.gain, start + 0.015);
+    ng.gain.exponentialRampToValueAtTime(0.0001, start + n.dur);
+    osc.connect(ng);
+    ng.connect(compressor);
     osc.start(start);
-    osc.stop(start + n.dur + 0.05);
-
-    // Delicate crystalline harmonic overtone (2x frequency)
-    const overtone = ctx.createOscillator();
-    const overGain = ctx.createGain();
-    overtone.type = 'triangle';
-    overtone.frequency.setValueAtTime(n.freq * 2, start);
-    overGain.gain.setValueAtTime(0.0001, start);
-    overGain.gain.exponentialRampToValueAtTime(n.gain * 0.16, start + 0.012);
-    overGain.gain.exponentialRampToValueAtTime(0.0001, start + n.dur * 0.55);
-    overtone.connect(overGain);
-    overGain.connect(master);
-    overtone.start(start);
-    overtone.stop(start + n.dur * 0.6 + 0.05);
+    osc.stop(start + n.dur + 0.04);
   }
 }
 
@@ -226,6 +417,26 @@ export const WelcomeLivePopupModal: React.FC<WelcomeLivePopupModalProps> = ({
       aria-label="New Year Double Bonus Offer — 2X Milestone Rewards"
       onClick={handleClose}
     >
+      {/* Floating golden & cyan celebration sparks */}
+      <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
+        {BACKDROP_SPARKS.map((spark, idx) => (
+          <span
+            key={idx}
+            className="welcome-floating-spark absolute rounded-full will-change-transform"
+            style={{
+              left: spark.left,
+              bottom: spark.bottom,
+              width: `${spark.size}px`,
+              height: `${spark.size}px`,
+              backgroundColor: spark.color,
+              boxShadow: `0 0 8px 1px ${spark.color}`,
+              animationDelay: spark.delay,
+              animationDuration: spark.duration,
+            }}
+          />
+        ))}
+      </div>
+
       <div
         className="relative w-full max-w-[460px] max-h-[92vh] overflow-y-auto overflow-x-hidden rounded-2xl border-2 border-[#D4AF37]/80 bg-[#040e1a] shadow-[0_0_40px_rgba(212,175,55,0.32),0_0_70px_rgba(0,240,255,0.14)] welcome-popup-enter"
         onClick={(e) => e.stopPropagation()}
@@ -257,6 +468,21 @@ export const WelcomeLivePopupModal: React.FC<WelcomeLivePopupModalProps> = ({
           aria-hidden="true"
           className="pointer-events-none absolute bottom-0 inset-x-0 h-[2px] bg-gradient-to-r from-transparent via-[#00F0FF]/70 to-transparent z-10"
         />
+
+        {/* Diagonal golden shimmer sheen sweep */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 overflow-hidden z-[5]"
+        >
+          <div className="welcome-sheen-beam absolute -inset-y-1/2 -left-1/3 w-1/3 bg-gradient-to-r from-transparent via-[#fff3c4]/18 to-transparent skew-x-[-22deg] will-change-transform" />
+        </div>
+
+        {/* Twinkling celebratory 4-point starburst sparkles */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden z-[6]">
+          {POPUP_SPARKLE_STARS.map((star, idx) => (
+            <SparkleStar key={idx} {...star} />
+          ))}
+        </div>
 
         {/* Corner Medallion Brackets */}
         <div aria-hidden="true" className="pointer-events-none absolute top-2.5 left-2.5 w-3.5 h-3.5 border-t-2 border-l-2 border-[#f3d479]/85 rounded-tl-sm z-10" />

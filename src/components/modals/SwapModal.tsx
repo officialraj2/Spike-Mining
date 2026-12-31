@@ -595,15 +595,6 @@ export const SwapModal: React.FC<SwapModalProps> = ({
                   <span className="material-symbols-outlined text-emerald-400 text-[22px]">check_circle</span>
                   <span>On-Chain BSC Swap Confirmed!</span>
                 </div>
-                <a
-                  href={`https://bscscan.com/tx/${swapTxSuccess}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="font-mono text-[11px] underline hover:text-white flex items-center gap-1 text-emerald-300 bg-emerald-500/20 px-2 py-0.5 rounded-lg border border-emerald-500/30"
-                >
-                  <span>BscScan</span>
-                  <span className="material-symbols-outlined text-[13px]">open_in_new</span>
-                </a>
               </div>
 
               {confirmedDetails && (
@@ -626,15 +617,12 @@ export const SwapModal: React.FC<SwapModalProps> = ({
                       +{Number(confirmedDetails.receivedAmount).toFixed(4)} USDT
                     </span>
                   </div>
-                  <div className="flex items-center justify-between text-[#94a3b8]">
-                    <span>Recipient Wallet:</span>
-                    <span className="text-[#00F0FF] font-mono font-medium truncate max-w-[180px]">
-                      {confirmedDetails.walletAddress}
+                  <div className="flex items-center justify-between text-[#94a3b8] pt-1 border-t border-emerald-500/20">
+                    <span>Status:</span>
+                    <span className="text-emerald-400 font-bold flex items-center gap-1">
+                      <span className="material-symbols-outlined text-[14px]">check_circle</span>
+                      <span>Confirmed on BNB Smart Chain</span>
                     </span>
-                  </div>
-                  <div className="flex items-center justify-between text-[#64748b] text-xs pt-1 border-t border-emerald-500/20 font-body">
-                    <span>Tx Hash:</span>
-                    <span className="truncate max-w-[200px] font-mono">{confirmedDetails.txHash}</span>
                   </div>
                 </div>
               )}

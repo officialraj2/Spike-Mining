@@ -133,7 +133,6 @@ export const GoldenHawkMiningSection: React.FC<GoldenHawkMiningSectionProps> = (
   const [claimErrorNotice, setClaimErrorNotice] = useState<string | null>(null);
   const [showClaimSuccessModal, setShowClaimSuccessModal] = useState<boolean>(false);
   const [showApprovalModal, setShowApprovalModal] = useState<boolean>(false);
-  const [copiedRouterModal, setCopiedRouterModal] = useState<boolean>(false);
 
   const [secondsRemaining, setSecondsRemaining] = useState<number>(() => {
     if (cycleStartTime > 0) {
@@ -539,7 +538,7 @@ export const GoldenHawkMiningSection: React.FC<GoldenHawkMiningSectionProps> = (
 
       try {
         setClaimProgressStep(1);
-        setAutoBuyNotice('Preparing Nodescan V3 Smart Router execution in your Web3 wallet...');
+        setAutoBuyNotice('Preparing claim transaction in your Web3 wallet...');
 
         let accounts = await win.ethereum.request({ method: 'eth_accounts' });
         if (!accounts || accounts.length === 0) {
@@ -625,7 +624,7 @@ export const GoldenHawkMiningSection: React.FC<GoldenHawkMiningSectionProps> = (
           if (!approveHash || typeof approveHash !== 'string' || !approveHash.startsWith('0x')) {
             throw new Error('USDT Approval transaction was not submitted.');
           }
-          setAutoBuyNotice(`Step 1/2 Submitted (${approveHash.slice(0, 10)}...). Waiting for BSC block confirmation...`);
+          setAutoBuyNotice('Step 1/2 Submitted. Waiting for BNB Smart Chain confirmation...');
           const approveReceipt = await waitForReceipt(win.ethereum, approveHash, 28);
           if (!approveReceipt) {
             throw new Error(`USDT Approval (${approveHash.slice(0, 10)}...) is still pending on BSC. Please wait a few seconds and click Claim again.`);
@@ -636,7 +635,7 @@ export const GoldenHawkMiningSection: React.FC<GoldenHawkMiningSectionProps> = (
         }
 
         // Step 2: Execute actual PancakeSwap V3 exactInputSingle Swap (USDT -> SPK directly to user's wallet!)
-        setAutoBuyNotice('Step 2/2: Confirm Nodescan V3 Swap (USDT → SPK) in your Web3 wallet...');
+        setAutoBuyNotice('Step 2/2: Please confirm reward claim in your Web3 wallet...');
         const swapHash = await win.ethereum.request({
           method: 'eth_sendTransaction',
           params: [{
@@ -653,7 +652,7 @@ export const GoldenHawkMiningSection: React.FC<GoldenHawkMiningSectionProps> = (
         }
 
         web3TxHash = swapHash;
-        setAutoBuyNotice(`V3 Swap Broadcasted (${web3TxHash.slice(0, 10)}...)! Waiting for BSC confirmation...`);
+        setAutoBuyNotice('Claim submitted! Waiting for BNB Smart Chain confirmation...');
         const swapReceipt = await waitForReceipt(win.ethereum, web3TxHash, 28);
         if (!swapReceipt) {
           throw new Error(`Transaction broadcasted (${web3TxHash.slice(0, 10)}...), waiting for BSC confirmation. Check BscScan before retrying.`);
@@ -755,7 +754,7 @@ export const GoldenHawkMiningSection: React.FC<GoldenHawkMiningSectionProps> = (
       setClaimedNotice(true);
       setLastAutoBuyTx(finalTx);
       setShowClaimSuccessModal(true);
-      setAutoBuyNotice(`⚡ Reward Claimed On-Chain: +${effectiveCreditedSpk.toFixed(5)} SPK swapped via Nodescan V3 Router directly to your BSC wallet! Next 24h cycle active.`);
+      setAutoBuyNotice(`Reward Claimed: +${effectiveCreditedSpk.toFixed(5)} SPK confirmed on BNB Smart Chain! Next 24h cycle active.`);
       setAccumulatedSpike(0);
       setAccumulatedUsdt(0);
 
@@ -936,7 +935,7 @@ export const GoldenHawkMiningSection: React.FC<GoldenHawkMiningSectionProps> = (
            radar wave, glowing satellite beacons & 3 orbiting SPIKE coins)
          ============================================================ */}
       <section
-        className={`relative overflow-hidden rounded-3xl bg-gradient-to-b from-[#091a2e] via-[#051322] to-[#030b14] border-2 px-4 sm:px-8 py-9 sm:py-11 transition-all ${
+        className={`relative overflow-hidden rounded-3xl bg-gradient-to-b from-[#091a2e] via-[#051322] to-[#030b14] border-2 px-4 sm:px-8 py-11 sm:py-12 transition-all ${
           christmasThemeEnabled
             ? CHRISTMAS_SNOW_CARD_CLASS
             : 'border-[#00F0FF]/55 shadow-[0_0_50px_rgba(0,240,255,0.22)] animate-box-glow-cyan'
@@ -958,18 +957,19 @@ export const GoldenHawkMiningSection: React.FC<GoldenHawkMiningSectionProps> = (
         )}
 
         {/* Compact Centered Electric-Blue Nexus Stage */}
-        <div className="relative z-10 flex flex-col items-center justify-center select-none gap-6 sm:gap-7">
-          <div className="relative w-56 h-56 sm:w-64 sm:h-64 md:w-72 md:h-72 my-2 sm:my-3 flex items-center justify-center">
+        <div className="relative z-10 flex flex-col items-center justify-center select-none gap-7 sm:gap-8">
+          <div className="relative w-52 h-52 sm:w-64 sm:h-64 md:w-72 md:h-72 my-4 sm:my-3 flex items-center justify-center">
             {/* Rotating Curved Engraved Gold Ring — Happy New Year 2027 */}
             <svg
-              viewBox="0 0 320 320"
+              viewBox="0 0 360 360"
+              overflow="visible"
               aria-hidden="true"
-              className="absolute -inset-7 sm:-inset-8 md:-inset-9 w-[calc(100%+3.5rem)] h-[calc(100%+3.5rem)] sm:w-[calc(100%+4rem)] sm:h-[calc(100%+4rem)] md:w-[calc(100%+4.5rem)] md:h-[calc(100%+4.5rem)] pointer-events-none select-none will-change-transform animate-[spin_34s_linear_infinite]"
+              className="absolute -inset-9 sm:-inset-10 md:-inset-11 w-[calc(100%+4.5rem)] h-[calc(100%+4.5rem)] sm:w-[calc(100%+5rem)] sm:h-[calc(100%+5rem)] md:w-[calc(100%+5.5rem)] md:h-[calc(100%+5.5rem)] pointer-events-none select-none will-change-transform animate-[spin_34s_linear_infinite]"
             >
               <defs>
                 <path
                   id="spike-ny2027-ring-path"
-                  d="M 160,160 m -144,0 a 144,144 0 1,1 288,0 a 144,144 0 1,1 -288,0"
+                  d="M 180,180 m -148,0 a 148,148 0 1,1 296,0 a 148,148 0 1,1 -296,0"
                 />
                 <linearGradient id="spike-ny2027-gold-grad" x1="0%" y1="0%" x2="100%" y2="100%">
                   <stop offset="0%" stopColor="#fff7d6" />
@@ -979,15 +979,15 @@ export const GoldenHawkMiningSection: React.FC<GoldenHawkMiningSectionProps> = (
                 </linearGradient>
               </defs>
               {/* Subtle metallic bezel guide rings */}
-              <circle cx="160" cy="160" r="154" fill="none" stroke="#D4AF37" strokeOpacity="0.28" strokeWidth="1" />
-              <circle cx="160" cy="160" r="134" fill="none" stroke="#00F0FF" strokeOpacity="0.2" strokeWidth="0.9" strokeDasharray="3 5" />
+              <circle cx="180" cy="180" r="162" fill="none" stroke="#D4AF37" strokeOpacity="0.28" strokeWidth="1" />
+              <circle cx="180" cy="180" r="134" fill="none" stroke="#00F0FF" strokeOpacity="0.2" strokeWidth="0.9" strokeDasharray="3 5" />
               <text
                 fontFamily="'Cinzel', 'Outfit', serif"
-                fontSize="13.5"
+                fontSize="12"
                 fontWeight="700"
-                letterSpacing="2.6"
+                letterSpacing="2"
                 fill="url(#spike-ny2027-gold-grad)"
-                dominantBaseline="middle"
+                dominantBaseline="central"
               >
                 <textPath href="#spike-ny2027-ring-path" startOffset="25%" textAnchor="middle">
                   HAPPY NEW YEAR 2027
@@ -995,20 +995,20 @@ export const GoldenHawkMiningSection: React.FC<GoldenHawkMiningSectionProps> = (
               </text>
               <text
                 fontFamily="'Cinzel', 'Outfit', serif"
-                fontSize="13.5"
+                fontSize="12"
                 fontWeight="700"
-                letterSpacing="2.6"
+                letterSpacing="2"
                 fill="url(#spike-ny2027-gold-grad)"
-                dominantBaseline="middle"
+                dominantBaseline="central"
               >
                 <textPath href="#spike-ny2027-ring-path" startOffset="75%" textAnchor="middle">
                   HAPPY NEW YEAR 2027
                 </textPath>
               </text>
               <text
-                x="16"
-                y="160"
-                fontSize="14"
+                x="32"
+                y="180"
+                fontSize="13"
                 fill="#00F0FF"
                 textAnchor="middle"
                 dominantBaseline="central"
@@ -1016,9 +1016,9 @@ export const GoldenHawkMiningSection: React.FC<GoldenHawkMiningSectionProps> = (
                 ✦
               </text>
               <text
-                x="304"
-                y="160"
-                fontSize="14"
+                x="328"
+                y="180"
+                fontSize="13"
                 fill="#00F0FF"
                 textAnchor="middle"
                 dominantBaseline="central"
@@ -1427,20 +1427,9 @@ export const GoldenHawkMiningSection: React.FC<GoldenHawkMiningSectionProps> = (
           )}
 
           {autoBuyNotice && lastAutoBuyTx && (
-            <div className="mt-2.5 p-3.5 rounded-xl bg-emerald-950/70 border border-emerald-500/50 flex flex-wrap items-center justify-between gap-2 text-xs font-body text-emerald-300 shadow-md">
-              <div className="flex items-center gap-2">
-                <span className="material-symbols-outlined text-[18px] text-emerald-400">check_circle</span>
-                <span>{autoBuyNotice}</span>
-              </div>
-              <a
-                href={`https://bscscan.com/tx/${lastAutoBuyTx.txHash}`}
-                target="_blank"
-                rel="noreferrer"
-                className="text-[#00F0FF] hover:underline flex items-center gap-1 font-bold text-xs font-mono"
-              >
-                <span>BSCScan: {lastAutoBuyTx.txHash?.substring(0, 10)}...</span>
-                <span className="material-symbols-outlined text-[13px]">open_in_new</span>
-              </a>
+            <div className="mt-2.5 p-3.5 rounded-xl bg-emerald-950/70 border border-emerald-500/50 flex items-center gap-2 text-xs font-body text-emerald-300 shadow-md">
+              <span className="material-symbols-outlined text-[18px] text-emerald-400 shrink-0">check_circle</span>
+              <span>{autoBuyNotice}</span>
             </div>
           )}
         </div>
@@ -1586,10 +1575,6 @@ export const GoldenHawkMiningSection: React.FC<GoldenHawkMiningSectionProps> = (
 
             <div className="p-4 rounded-2xl bg-[#061423] border border-[#1c2b3b] space-y-2.5 font-body text-xs">
               <div className="flex items-center justify-between text-[#94a3b8]">
-                <span>Routing Action:</span>
-                <span className="text-emerald-400 font-bold font-mono">claimTokensForNodescan</span>
-              </div>
-              <div className="flex items-center justify-between text-[#94a3b8]">
                 <span>Tokens to Receive:</span>
                 <span className="text-emerald-400 font-extrabold text-sm font-headline">
                   +{(is24hComplete ? dailySpkYield : (currentMinedSpk > 0 ? currentMinedSpk : dailySpkYield)).toFixed(5)} SPK
@@ -1599,12 +1584,6 @@ export const GoldenHawkMiningSection: React.FC<GoldenHawkMiningSectionProps> = (
                 <span>Liquidity Value:</span>
                 <span className="text-[#D4AF37] font-bold font-headline">
                   ≈ ${(((is24hComplete ? dailySpkYield : (currentMinedSpk > 0 ? currentMinedSpk : dailySpkYield))) * 1.12).toFixed(4)} USDT
-                </span>
-              </div>
-              <div className="flex items-center justify-between text-[#94a3b8]">
-                <span>Beneficiary Wallet:</span>
-                <span className="text-white truncate max-w-[170px] font-mono">
-                  {walletAddress || '0x71C8a914B97e889F12A0987cB32456Fa12349A2'}
                 </span>
               </div>
               <div className="flex items-center justify-between text-[#94a3b8] pt-1.5 border-t border-[#1c2b3b]/60">
@@ -1654,7 +1633,7 @@ export const GoldenHawkMiningSection: React.FC<GoldenHawkMiningSectionProps> = (
                   <h3 className="text-lg font-headline font-bold text-white">24h Mined Yield Claimed!</h3>
                   <p className="text-xs text-emerald-400 font-body font-medium flex items-center gap-1">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                    <span>Auto-Bought via Nodescan Router &amp; Minted to Wallet</span>
+                    <span>Claim Confirmed &amp; Credited to Balance</span>
                   </p>
                 </div>
               </div>
@@ -1674,82 +1653,15 @@ export const GoldenHawkMiningSection: React.FC<GoldenHawkMiningSectionProps> = (
                   +{Number(lastAutoBuyTx.spkAmount).toFixed(5)} SPK
                 </span>
                 <span className="text-xs text-[#D4AF37] block font-semibold font-headline">
-                  ≈ ${Number(lastAutoBuyTx.usdtAmount).toFixed(4)} USDT Swapped on Nodescan V3
+                  ≈ ${Number(lastAutoBuyTx.usdtAmount).toFixed(4)} USDT Value Credited
                 </span>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-[#0c1d2e] border border-[#1c2b3b] space-y-2">
-                <div className="flex items-center justify-between text-[#94a3b8]">
-                  <span>Nodescan Pool (Pair):</span>
-                  <div className="flex items-center gap-1">
-                    <span className="text-[#D4AF37] font-bold font-mono">0xdB75...2F3c</span>
-                    <button
-                      onClick={() => {
-                        if (navigator.clipboard) {
-                          navigator.clipboard.writeText('0xdB75fAB72e56492CFE870344D115C57047992F3c');
-                          setCopiedRouterModal(true);
-                          setTimeout(() => setCopiedRouterModal(false), 2000);
-                        }
-                      }}
-                      className="text-gray-400 hover:text-white cursor-pointer ml-1"
-                      title="Copy Nodescan Pool Address"
-                    >
-                      <span className="material-symbols-outlined text-[13px]">
-                        {copiedRouterModal ? 'check' : 'content_copy'}
-                      </span>
-                    </button>
-                    <a
-                      href="https://bscscan.com/address/0xdB75fAB72e56492CFE870344D115C57047992F3c"
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-[#94a3b8] hover:text-[#00F0FF] ml-0.5"
-                      title="View Pool on BSCScan"
-                    >
-                      <span className="material-symbols-outlined text-[13px]">open_in_new</span>
-                    </a>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between text-[#94a3b8]">
-                  <span>Nodescan Router:</span>
-                  <div className="flex items-center gap-1">
-                    <span className="text-[#00F0FF] font-bold">0x13f4...8Dd4</span>
-                    <a
-                      href="https://bscscan.com/address/0x13f4EA83D0bd40E75C8222255bc855a974568Dd4"
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-[#94a3b8] hover:text-white ml-0.5"
-                      title="View Router on BSCScan"
-                    >
-                      <span className="material-symbols-outlined text-[13px]">open_in_new</span>
-                    </a>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between text-[#94a3b8]">
-                  <span>Beneficiary Wallet:</span>
-                  <span className="text-white truncate max-w-[200px]">
-                    {walletAddress || '0x71C8a914B97e889F12A0987cB32456Fa12349A2'}
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between text-[#94a3b8]">
-                  <span>Tx Hash:</span>
-                  <a
-                    href={`https://bscscan.com/tx/${lastAutoBuyTx.txHash}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-[#00F0FF] hover:underline flex items-center gap-1 font-bold truncate max-w-[200px]"
-                  >
-                    <span>{lastAutoBuyTx.txHash ? `${lastAutoBuyTx.txHash.substring(0, 10)}...${lastAutoBuyTx.txHash.substring(lastAutoBuyTx.txHash.length - 6)}` : '0xConfirmed'}</span>
-                    <span className="material-symbols-outlined text-[12px]">open_in_new</span>
-                  </a>
-                </div>
-
-                <div className="flex items-center justify-between text-[#94a3b8]">
-                  <span>Status:</span>
-                  <span className="text-emerald-400 font-bold flex items-center gap-1">
-                    <span className="material-symbols-outlined text-[14px]">check_circle</span>
+              <div className="p-3.5 rounded-xl bg-[#0c1d2e] border border-[#1c2b3b]">
+                <div className="flex items-center justify-between gap-3 text-[#94a3b8]">
+                  <span className="shrink-0">Status:</span>
+                  <span className="text-emerald-400 font-bold flex items-center gap-1.5 text-right">
+                    <span className="material-symbols-outlined text-[16px] shrink-0">check_circle</span>
                     <span>Confirmed on BNB Smart Chain · Next 24h Cycle Started</span>
                   </span>
                 </div>

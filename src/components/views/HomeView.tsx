@@ -1070,14 +1070,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
             CertiK Audit
           </button>
           <span>·</span>
-          <a
-            href={`https://bscscan.com/token/${SPIKE_CONTRACT_ADDRESS}`}
-            target="_blank"
-            rel="noreferrer"
-            className="text-[#00F0FF] cursor-pointer hover:underline"
-          >
-            BscScan Verified
-          </a>
+          <span className="text-[#00F0FF]">
+            BNB Smart Chain Verified
+          </span>
           <span>·</span>
           <span>BEP-20 Max 50,000,000 SPIKE</span>
         </div>

@@ -263,7 +263,7 @@ export const DepositUsdtModal: React.FC<DepositUsdtModalProps> = ({
 
       setTxHashInput(txHash);
       setVerificationStage(2);
-      setVerificationMessage(`Broadcasted to BSC (${txHash.slice(0, 10)}...). Connecting to validator node...`);
+      setVerificationMessage('Broadcasted to BNB Smart Chain. Connecting to validator node...');
 
       // Now auto-verify and credit the hash on blockchain
       await handleVerifyHash(txHash);
@@ -453,20 +453,6 @@ export const DepositUsdtModal: React.FC<DepositUsdtModalProps> = ({
                     <span>Official Protocol Treasury Vault</span>
                   </span>
                 </div>
-                {successData.txHash && (
-                  <div className="flex justify-between items-center text-slate-300 pt-1.5 border-t border-emerald-500/20">
-                    <span>Transaction Hash:</span>
-                    <a
-                      href={`https://bscscan.com/tx/${successData.txHash}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-[#00F0FF] hover:underline flex items-center gap-1 font-semibold"
-                    >
-                      <span>{successData.txHash.slice(0, 10)}...{successData.txHash.slice(-6)}</span>
-                      <span className="material-symbols-outlined text-[14px]">open_in_new</span>
-                    </a>
-                  </div>
-                )}
               </div>
 
               <button
